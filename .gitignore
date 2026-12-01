@@ -1,4 +1,4 @@
-# .NET
+# .NET build output
 [Bb]in/
 [Oo]bj/
 .vs/
@@ -10,16 +10,12 @@ TestResults/
 # Unity generated data
 [Ll]ibrary/
 [Tt]emp/
-[Oo]bj/
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 MemoryCaptures/
 Recordings/
-*.csproj
-*.sln
-*.slnx
 *.pidb
 *.booproj
 *.svd
