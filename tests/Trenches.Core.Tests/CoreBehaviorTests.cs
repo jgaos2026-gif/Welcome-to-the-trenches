@@ -104,6 +104,42 @@ namespace Trenches.Core.Tests
         }
 
         [Fact]
+        public void AuthorizedResponderCanReactToDistressWithoutSeeingPlayer()
+        {
+            var context = new NpcCognitionContext
+            {
+                IsAuthorizedResponder = true,
+                Perception = new NpcPerception
+                {
+                    SeesPlayer = false,
+                    HearsDistressCall = true
+                }
+            };
+
+            Assert.Equal(NpcBehavior.Assist, AvaLiteCognition.Evaluate(context));
+        }
+
+        [Fact]
+        public void StandingClampsEachGaugeIndependently()
+        {
+            var standing = new PlayerStanding { Reputation = 99f, Fear = 3f };
+
+            standing.Apply(5f, -10f);
+
+            Assert.Equal(100f, standing.Reputation);
+            Assert.Equal(0f, standing.Fear);
+        }
+
+        [Fact]
+        public void StandingRejectsNonFiniteGaugeDeltas()
+        {
+            var standing = new PlayerStanding();
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => standing.Apply(float.NaN, 1f));
+        }
+
+        [Fact]
         public void SimulationClockAdvancesOnlyByExplicitTicks()
         {
             var clock = new SimulationClock(10);
