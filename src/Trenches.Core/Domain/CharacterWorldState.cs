@@ -62,7 +62,7 @@ namespace Trenches.Core.Domain
             Validate();
             if (float.IsNaN(reputationDelta) || float.IsInfinity(reputationDelta) ||
                 float.IsNaN(fearDelta) || float.IsInfinity(fearDelta))
-                throw new ArgumentOutOfRangeException("Gauge deltas must be finite.");
+                throw new ArgumentOutOfRangeException(nameof(reputationDelta), "Gauge deltas must be finite.");
 
             Reputation = Clamp(Reputation + reputationDelta);
             Fear = Clamp(Fear + fearDelta);
