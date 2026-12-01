@@ -61,19 +61,22 @@ namespace Trenches.Core.NPC
         // Pure deterministic ABC decision function. No Unity objects, I/O, or random calls.
         public static NpcBehavior Evaluate(NpcCognitionContext context)
         {
-            if (context == null || context.Perception == null || context.Relationship == null)
+            if (context == null)
                 throw new ArgumentNullException(nameof(context));
+            if (context.Perception == null || context.Relationship == null)
+                throw new ArgumentException("Perception and Relationship are required.", nameof(context));
 
             context.Relationship.Validate();
 
             NpcPerception p = context.Perception;
             NpcRelationship r = context.Relationship;
 
-            if (!p.SeesPlayer)
-                return NpcBehavior.ContinueRoutine;
-
+            // A responder can react to a distress call without seeing the player.
             if (p.HearsDistressCall && context.IsAuthorizedResponder)
                 return NpcBehavior.Assist;
+
+            if (!p.SeesPlayer)
+                return NpcBehavior.ContinueRoutine;
 
             if (p.SeesWeapon)
                 return context.IsOnDuty || r.Suspicion >= 65f
