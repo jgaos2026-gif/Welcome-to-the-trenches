@@ -1,0 +1,127 @@
+# Welcome to the Trenches: Chicago 1998
+
+**A JGA Enterprises game project**  
+A seated, phone-powered VR open-world life simulator set in a stylized, research-informed 1998 Chicago.
+
+> **Project status:** Architecture and repository foundation. This repository is not yet a playable game, a finished Unity project, or a verified Android VR build.
+
+## Vision
+
+Build a persistent neighborhood-scale world where ordinary routines, work, relationships, money, physical condition, vehicles, and difficult choices produce lasting consequences. The first playable district is Little Village, with the 26th Street corridor as its social and geographic anchor.
+
+The design target is an affordable phone-based stereoscopic viewer and Bluetooth controller. The headset is treated as **3DoF head-look**, not positional 6DoF tracking. The player remains seated; body heading is controlled by the controller while head-look remains independent.
+
+The ambition is a deep, reactive open-world experience. Competing with a large console title is a creative ambition, not a current performance or feature claim. The project will earn scope through measured vertical slices rather than promises.
+
+## Design pillars
+
+1. **A living neighborhood:** NPCs have identities, schedules, relationships, memories, work, and evolving goals.
+2. **Consequences persist:** Character condition, money, inventory, vehicles, reputation, fear, evidence, and relationships survive sessions.
+3. **Choice without a menu maze:** Contextual D-pad interactions are readable inside the headset and never require phone-screen interaction during play.
+4. **Simulation before spectacle:** Background lives advance through compact deterministic state updates; expensive animation and dialogue are reserved for relevant nearby actors.
+5. **Evidence before trust:** State changes have provenance and validation boundaries. A candidate event is not a committed consequence.
+6. **Mobile-first discipline:** Memory, thermal load, frame time, battery use, and comfort are measured on actual target hardware.
+
+## Core systems
+
+- Character creation, body condition, nutrition, exercise, fatigue, and sleep.
+- Career paths: CPD, CFD, neighborhood business, trades, and street-life storylines.
+- Cash-on-hand, bank, household finances, bounded inventory, vehicle trunks, and home storage.
+- Vehicle ownership, fuel, condition, maintenance, and impound/recovery.
+- Witness descriptions, incident evidence, investigation state, and regional heat.
+- AVA-Lite NPC cognition: ABC immediate response and XYZ autonomous life.
+- Reputation and Fear as independent player gauges; NPC Trust, Grudge, Loyalty, and Suspicion as individual relationship values.
+- HOT/WARM/COLD/Vault memory tiers and priority-based world streaming.
+- Two-protagonist household framework, with independent character state and schedules.
+
+## Technical direction
+
+The initial implementation is **engine-independent C# domain code plus a Unity integration layer**. Unity version, XR provider, Android minimum version, and target phone are intentionally not locked until the project owner selects and tests them.
+
+BCT is used as a verification-first architecture direction: execution, memory, verification, evidence, recovery, and governance are treated as related state concerns. The project does not claim that braid mathematics automatically proves software correctness or gives classical software quantum protection.
+
+### Memory model
+
+| Tier | Purpose | Expected backing |
+|---|---|---|
+| HOT | Current player, nearby actors, active interaction | RAM |
+| WARM | Nearby blocks, likely encounters, recently used state | RAM cache / fast local storage |
+| COLD | Long-term world history, schedules, durable records | Persistent storage |
+| VAULT | Sealed checkpoints and protected evidence anchors | Durable, separately protected storage |
+
+The durable store is the source of truth. RAM is a bounded cache. Eviction must never discard the only copy of committed state. Cache percentages are profiling parameters, not fixed guarantees about physical RAM.
+
+### Consequence and integrity boundary
+
+The intended state lifecycle is:
+
+`OBSERVED \u2192 VERIFY \u2192 VALIDATE \u2192 CERTIFY \u2192 COMMIT`
+
+The game may simulate and stage candidate events, but only the authoritative consequence layer may commit world-changing outcomes. SB688-style integrity interfaces must not self-certify. The first prototype will use explicit interfaces and local test implementations; production signing, external anchoring, and independent certification are not claimed.
+
+## Repository map
+
+```text
+.
+├── README.md
+├── .gitignore
+├── docs/
+│   ├── GAME_DESIGN.md
+│   ├── ARCHITECTURE.md
+│   ├── NPC_COGNITION.md
+│   ├── MEMORY_AND_STREAMING.md
+│   ├── VR_AND_INPUT.md
+│   ├── VALIDATION_AND_CLAIMS.md
+│   └── ROADMAP.md
+├── src/
+│   └── Trenches.Core/
+│       ├── Domain/
+│       ├── NPC/
+│       ├── World/
+│       └── Integrity/
+└── tests/
+    └── Trenches.Core.Tests/
+```
+
+## Build and test
+
+The domain library targets **.NET Standard 2.1** as a Unity-compatible baseline. A .NET SDK is required for command-line tests.
+
+```powershell
+dotnet test .\WelcomeToTheTrenches.sln
+```
+
+Unity project packaging and XR dependencies will be added after the Unity editor version and target phone are confirmed. This avoids silently pinning incompatible packages or pretending an unconfigured repository is already a runnable headset build.
+
+## First vertical slice
+
+The first slice is deliberately small:
+
+1. Little Village Arch starting point and one walkable street segment.
+2. Seated controller movement, independent 3DoF head-look, recenter, and comfort settings.
+3. One player character with persistent body, finance, inventory, and location state.
+4. Three authored NPCs using the same AVA-Lite cognitive contracts.
+5. Contextual D-pad conversation choices with separate Reputation and Fear changes.
+6. One taqueria, one gym, one vehicle, and one career introduction.
+7. Save/reload, event replay, memory-pressure behavior, and sustained device profiling.
+
+## Engineering rules
+
+- Do not overwrite existing work without inspecting it first.
+- Do not claim a feature is implemented because it appears in a design document.
+- Keep candidate, verified, certified, quarantined, and rejected states distinct.
+- Preserve an append-only record of committed consequences; do not log every joystick sample.
+- Make simulation deterministic where practical: fixed logical ticks, explicit inputs, stable ordering, and versioned state.
+- Keep Unity/XR, storage, audio, and platform APIs behind adapters.
+- Measure on the actual Android target before claiming frame rate, memory use, battery life, or thermal stability.
+- No autonomous real-world calls, payments, messages, or external actions are part of this game architecture.
+
+## Current status
+
+See [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md) and [Roadmap](docs/ROADMAP.md). The repository foundation is an initial engineering scaffold, not a completed game.
+
+## Ownership and credits
+
+Project: **Welcome to the Trenches: Chicago 1998**  
+Developer: **JGA Enterprises (Jay's Graphic Arts)**  
+Repository owner: **jgaos2026-gif**
