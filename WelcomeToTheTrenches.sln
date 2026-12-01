@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trenches.Core", "src\Trenches.Core\Trenches.Core.csproj", "{8A1C6A50-80A9-4D42-9B28-9C3B8E2A7F11}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trenches.Core.Tests", "tests\Trenches.Core.Tests\Trenches.Core.Tests.csproj", "{9B2D7B61-91BA-4E53-AC39-AD4C9F3B8022}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8A1C6A50-80A9-4D42-9B28-9C3B8E2A7F11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8A1C6A50-80A9-4D42-9B28-9C3B8E2A7F11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8A1C6A50-80A9-4D42-9B28-9C3B8E2A7F11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8A1C6A50-80A9-4D42-9B28-9C3B8E2A7F11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B2D7B61-91BA-4E53-AC39-AD4C9F3B8022}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B2D7B61-91BA-4E53-AC39-AD4C9F3B8022}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B2D7B61-91BA-4E53-AC39-AD4C9F3B8022}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B2D7B61-91BA-4E53-AC39-AD4C9F3B8022}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
