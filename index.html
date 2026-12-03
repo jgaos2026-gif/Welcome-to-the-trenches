@@ -23,7 +23,7 @@ button{border:1px solid #a9874b;background:#202820;color:#f4eddd;border-radius:9
 (()=>{
 "use strict";
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),$=id=>document.getElementById(id);
-const WORLD={w:1800,h:1200};let vw=innerWidth,vh=innerHeight,dpr=1,started=false,dialogueOpen=false,toastTimer=0;
+const WORLD={w:1800,h:1800};let vw=innerWidth,vh=innerHeight,dpr=1,started=false,dialogueOpen=false,toastTimer=0;
 function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;canvas.width=Math.floor(vw*dpr);canvas.height=Math.floor(vh*dpr);canvas.style.width=vw+"px";canvas.style.height=vh+"px";ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener("resize",resize);resize();
 const buildings=[{x:90,y:90,w:310,h:190,name:"APARTMENTS",color:"#776b58"},{x:500,y:80,w:300,h:200,name:"LAUNDROMAT",color:"#6b7770"},{x:900,y:80,w:300,h:200,name:"TAQUERIA",color:"#a66f42"},{x:1320,y:90,w:330,h:190,name:"AUTO SHOP",color:"#68727a"},{x:80,y:820,w:350,h:250,name:"COMMUNITY CENTER",color:"#88765c"},{x:560,y:840,w:290,h:220,name:"CORNER STORE",color:"#a18b58"},{x:980,y:830,w:300,h:230,name:"GYM",color:"#687b72"},{x:1390,y:820,w:300,h:250,name:"CHURCH",color:"#857b70"}];
 const player={x:680,y:570,speed:190,dir:0};const characters={Marcus:{x:680,y:570,cash:15,rep:0,fear:0,energy:100,experience:0},Renee:{x:720,y:570,cash:22,rep:0,fear:0,energy:100,experience:0}};
@@ -57,6 +57,6 @@ function frame(t){const dt=Math.min((t-last)/1000||0,.04);last=t;if(started){mov
 function start(){started=true;$("hint").style.display="none";updateHud();sayToast("Summer, 1998. Your story starts here.")}$("start").addEventListener("click",start);$("interact").addEventListener("click",interact);$("switch").addEventListener("click",()=>{if(started&&!dialogueOpen)setActive(active==="Marcus"?"Renee":"Marcus")});
 addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key==="Tab"){e.preventDefault();if(started&&!dialogueOpen)setActive(active==="Marcus"?"Renee":"Marcus")}else if(e.key.toLowerCase()==="e")interact();else if(e.key==="Escape")closeDialogue();keys[e.key]=true});addEventListener("keyup",e=>{keys[e.key]=false});
 const stick=$("stick"),nub=$("nub");let pointer=null;function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width*.36),dy=(e.clientY-cy)/(r.height*.36),l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}joy={x:dx,y:dy};nub.style.transform="translate("+(dx*27)+"px,"+(dy*27)+"px)"}stick.addEventListener("pointerdown",e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);stickMove(e)});stick.addEventListener("pointermove",e=>{if(e.pointerId===pointer)stickMove(e)});function release(e){if(e.pointerId===pointer){pointer=null;joy={x:0,y:0};nub.style.transform="translate(0,0)"}}stick.addEventListener("pointerup",release);stick.addEventListener("pointercancel",release);
-load();updateHud();
+load();updateHud();setInterval(save,5000);addEventListener('beforeunload',save);
 })();
 </script></body></html>
