@@ -1,0 +1,39 @@
+name: Playable Prototype Validation
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "index.html"
+      - "docs/PLAYABLE_PROTOTYPE.md"
+      - ".github/workflows/prototype.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "docs/PLAYABLE_PROTOTYPE.md"
+      - ".github/workflows/prototype.yml"
+
+jobs:
+  browser-prototype:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract and syntax-check game JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected one inline game script, found {len(scripts)}")
+          Path("/tmp/trenches-game.js").write_text(scripts[0], encoding="utf-8")
+          required = ["Marcus", "Renee", "localStorage", "pointerdown", "Payphone"]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Missing expected prototype features: " + ", ".join(missing))
+          PY
+          node --check /tmp/trenches-game.js

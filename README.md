@@ -3,7 +3,7 @@
 **A JGA Enterprises game project**  
 A seated, phone-powered VR open-world life simulator set in a stylized, research-informed 1998 Chicago.
 
-> **Project status:** Architecture and repository foundation. This repository is not yet a playable game, a finished Unity project, or a verified Android VR build.
+> **Project status:** A first browser-playable 2D neighborhood prototype now exists at [index.html](index.html). It is not a finished game, Unity project, Android APK, or verified VR build. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md) for controls, implemented scope, limitations, and acceptance tests.
 
 ## Vision
 
@@ -118,7 +118,7 @@ The first slice is deliberately small:
 
 ## Current status
 
-See [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md) and [Roadmap](docs/ROADMAP.md). The repository foundation is an initial engineering scaffold, not a completed game.
+The repository now contains a browser-playable, top-down Little Village prototype with Marcus/Renee switching, touch and keyboard controls, neighborhood interactions, an introductory errand, and local autosave. It remains a small 2D vertical-slice prototype. Android device validation, Unity integration, XR/VR, autonomous NPC simulation, vehicles, and production persistence are not complete. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md), [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Ownership and credits
 
