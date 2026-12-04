@@ -1,32 +1,37 @@
 # Validation, Claims, and Evidence Status
 
-This register prevents design intent, source-document claims, local tests, and shipped capability from being confused.
+This register separates design intent, source files, engine compilation, editor playtests and shipped capability.
 
-## Project status
+## Current project status
 
 | ID | Claim | Status | Evidence / next proof |
 |---|---|---|---|
-| TC-001 | GitHub repository exists under jgaos2026-gif | VERIFIED | Repository metadata and initial commits |
-| TC-002 | Project README and architecture scaffold are present | VERIFIED | Files committed to main; contents require ongoing review |
-| TC-003 | The project has a playable Unity build | NOT IMPLEMENTED | No Unity scene, editor version, or build artifact yet |
-| TC-004 | Seated 3DoF VR works on Android | UNVERIFIED | Requires selected phone, XR provider, and device test |
-| TC-005 | AVA-Lite NPC cognition runs deterministically | PROTOTYPE TARGET | Pure domain implementation and repeatable tests required |
-| TC-006 | HOT/WARM/COLD/Vault memory survives restart | NOT IMPLEMENTED | Durable store, checkpoint, migration, and recovery tests required |
-| TC-007 | SB688 production integrity integration exists | NOT IMPLEMENTED | Interfaces are not a production SB688 implementation |
-| TC-008 | BCT braid-specific mathematical advantage is demonstrated | NOT CERTIFIED | Requires the falsifiable matched-control research program |
-| TC-009 | 60–72+ FPS is achieved on target phone | UNVERIFIED | Sustained device profiling required |
-| TC-010 | Game competes feature-for-feature with GTA VI | ASPIRATIONAL | Not a measurable current capability claim |
+| TC-001 | GitHub repository exists under jgaos2026-gif | VERIFIED | Repository and branch are accessible |
+| TC-002 | New Chicago 2015 UE5 project descriptor and C++ source exist | VERIFIED IN REPO | Files committed on `ue5-chicago-2015-first-person` |
+| TC-003 | First-person controller source exists | VERIFIED IN REPO | Character, camera, movement, look, jump and interaction source |
+| TC-004 | Runtime Little Village greybox source exists | VERIFIED IN REPO | GameMode spawns primitive street/building geometry and landmarks |
+| TC-005 | UE5 project compiles | UNVERIFIED | Requires build with a named installed UE5 version and supported C++ toolchain |
+| TC-006 | First-person demo runs in UE5 Editor | UNVERIFIED | Requires editor launch and manual acceptance test |
+| TC-007 | GTA VI-level visuals or feature parity exists | NOT IMPLEMENTED | Current slice is primitive greybox source |
+| TC-008 | Chicago geography is accurately reconstructed | NOT IMPLEMENTED | Current blockout is approximate, not surveyed |
+| TC-009 | Autonomous NPC schedules and persistent social simulation run | NOT IMPLEMENTED | Design only at this stage |
+| TC-010 | Save/load and durable world ledger work | NOT IMPLEMENTED | Design only at this stage |
+| TC-011 | Android or VR build works | NOT IMPLEMENTED | No Android packaging or XR integration in this branch |
+| TC-012 | Production SB688/SB689 integrity integration exists | NOT IMPLEMENTED | Architecture direction only; no production integration claim |
+| TC-013 | BCT braid-specific computational advantage is demonstrated | NOT CERTIFIED | Requires matched-control falsifiable research |
+| TC-014 | Game matches GTA VI production scale | ASPIRATIONAL | Quality ambition, not a current capability claim |
 
 ## Evidence rules
 
-- VERIFIED means the named artifact or behavior was directly inspected or tested.
-- PROTOTYPE means a limited implementation exists but is not production-proven.
-- CONDITIONAL means numbered external or technical obligations remain.
+- VERIFIED IN REPO means the named source/configuration file was inspected in the branch. It does not mean the program compiles or runs.
+- COMPILED requires a successful build from a named UE5 version and compiler.
+- PLAYABLE requires a recorded editor or packaged-build acceptance run.
+- CONDITIONAL means numbered technical or external obligations remain.
 - UNVERIFIED means there is not enough evidence to make the claim.
 - NOT IMPLEMENTED means the repository does not currently contain the implementation.
 - NOT CERTIFIED means an assurance or research claim has not passed its required independent review.
 
-A passing unit test proves only the tested behavior under the tested conditions. It does not prove system-wide security, correctness, or performance.
+A passing test proves only the tested behavior under the tested conditions. It does not prove system-wide correctness, security or performance.
 
 ## Integrity requirements
 
@@ -37,22 +42,21 @@ The design follows five principles from the JGA SB688/Sovereign Stitch material:
 4. No self-certification.
 5. No erased evidence.
 
-The mandatory assurance sequence is VERIFY → VALIDATE → CERTIFY. A local prototype may exercise this sequence, but must not be labelled a certified SB688 deployment without the actual authorized verification path and evidence.
+The target event lifecycle is OBSERVED → VERIFY → VALIDATE → CERTIFY → COMMIT. This is a target contract, not proof of production SB688/SB689 integration.
 
 ## BCT claim boundary
 
-The BCT engineering program explicitly distinguishes exact execution history from a proposed topological equivalence signature and requires semantic guards before treating operations as equivalent. A braid relation in a diagram or class name is not sufficient. The classical software architecture does not inherit quantum fault tolerance or topological protection by analogy.
+The game may use deterministic event ordering, provenance, typed trust states and recovery controls. Claims of braid-specific computational advantage remain research questions until compared against a hardened conventional control.
 
-The game may use deterministic event ordering, provenance, typed trust states, and recovery controls now. Claims of braid-specific computational advantage remain research questions until compared against a hardened conventional control.
+## UE5 performance evidence template
 
-## Performance evidence template
-
-For every target-device run, record:
-- Phone model, chipset, RAM, Android version, Unity version, XR package version.
-- Build configuration and graphics API.
+For every target run, record:
+- UE5 exact version, compiler/toolchain, OS, CPU, GPU and RAM.
+- Build configuration, graphics API, resolution and scalability settings.
 - Scene, NPC count, active physics count, texture and mesh residency.
-- Average, 95th, and 99th percentile frame time.
-- Dropped frames and reprojection behavior where available.
-- Managed heap, native process memory, GPU memory estimate, and storage cache.
-- Device temperature, thermal throttling, battery drain, and run duration.
-- Test script, commit SHA, logs, and reproducible steps.
+- Average, 95th and 99th percentile frame time.
+- Dropped frames, CPU/GPU utilization and memory.
+- Device temperature, thermal throttling, battery drain and run duration for mobile targets.
+- Test script, commit SHA, logs and reproducible steps.
+
+Do not publish frame-rate, device compatibility or visual-parity claims without these records.

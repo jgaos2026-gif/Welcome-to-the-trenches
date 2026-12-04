@@ -1,73 +1,57 @@
-# Game Design: Welcome to the Trenches
+# Game Design: Welcome to the Trenches: Chicago Barrios
 
-## Premise
+## Identity and setting
 
-A persistent, neighborhood-scale life simulator set in a stylized Chicago in 1998. The player begins at the Little Village Arch and builds a life through work, relationships, business, public service, or street-level storylines. Choices alter the player's circumstances and the social world over time.
+- **Title:** Welcome to the Trenches: Chicago Barrios
+- **Setting:** Chicago, Summer 2015
+- **Genre:** First-person open-world life simulation / action RPG
+- **Engine direction:** Unreal Engine 5
+- **First district:** Little Village, with the 26th Street corridor as its anchor
 
-The game should feel inhabited rather than populated by disposable quest markers. NPCs have names, households, work, routines, loyalties, and memories. Their simulation is lightweight when distant and richer when the player is interacting with them.
+This is the new full-game version. The older Chicago 1998 top-down browser prototype is archived and is not the foundation for this project.
 
-## Player creation
+## Core promise
 
-- Select a male or female protagonist.
-- Customize face, skin tone, hair, clothing, voice presentation, and background.
-- Background choices provide narrative context and starting relationships, not permanent career locks.
-- All core career paths remain available regardless of gender.
-- Body composition changes gradually through nutrition, activity, training, fatigue, and recovery.
+The player lives in the city. Eat, sleep, work, train, buy gas, build relationships, own things, make mistakes and face consequences. The world should remember meaningful choices.
 
-## Life systems
+The design ambition is premium open-world immersion, using GTA VI as a quality aspiration rather than claiming equal production scale or current visual parity.
 
-### Body and health simulation
+## Pillars
 
-Track muscle development, body-fat trend, stamina, fatigue, nutrition, hydration, and sleep debt. Effects should be bounded, gradual, and understandable. Do not make health penalties so severe that they become inaccessible or frustrating in VR. Body morphs are visual outputs of validated simulation state, not the source of truth.
+1. **A world that remembers:** consequential actions persist in the city and in NPC relationships.
+2. **Two lives, one world:** Marcus and Renee are distinct protagonists with separate money, skills, reputation, fear, heat, relationships and histories.
+3. **Become who you earn:** identity and opportunities emerge from sustained play, not a permanent class selection.
+4. **Grounded place and time:** locations, businesses, prices, wages, vehicles, phones, CTA and story dates must fit Chicago in 2015.
+5. **Simulation before spectacle:** nearby actors receive richer presentation; distant lives advance through bounded simulation.
+6. **First-person embodiment:** movement, interaction, driving, combat and interiors are experienced from the character's perspective.
 
-### Money and property
+## Player and life systems
 
-Separate pocket cash, bank balance, debt, business funds, and shared household funds. Financial transactions are explicit events. Do not let UI values become authoritative balances.
+- Character creation, clothing, body condition, nutrition, exercise, fatigue and sleep.
+- Money, work, businesses, property, debt, bounded inventory and vehicle storage.
+- Vehicle ownership, fuel, condition, maintenance and impound/recovery.
+- Relationships, family, dating, household state, reputation and fear.
+- NPC identities, schedules, relationships, witness memories and neighborhood gossip.
+- Career paths, neighborhood businesses and branching street-life storylines.
+- Arrest, booking, bond, court, playable time in Cook County Jail and release consequences.
+- A persistent world calendar and event ledger.
 
-### Inventory and storage
+## Crime, witnesses and consequences
 
-Inventory is capacity-limited. Items have stable IDs, weight, condition, category, and current container. Containers include person, vehicle trunk, home storage, and business storage. A vehicle impound changes access to its trunk; it does not silently delete contents.
+Witness quality and recognition are distinct from an incident report. A vague observation must not be treated as a certain identification. Heat is a per-character gameplay abstraction that changes through witnessed events and decays through time and lawful routine.
 
-### Vehicles
+The game must not present its systems as accurate real-world law-enforcement simulation. Fictional crime and custody gameplay should remain game mechanics, not real-world operational instruction.
 
-Track owner, model, fuel, engine condition, body condition, maintenance state, location, and trunk container. Theft, damage, impound, repair, and recovery are explicit state transitions. Vehicle identification and witness evidence are separate from the vehicle's internal ID.
+## Movement and interaction
 
-### Heat and witnesses
+- First-person walking, jogging, sprinting, crouching, jumping and contextual interactions.
+- Enterable spaces and seamless vehicle entry/exit as production goals.
+- A consistent interaction trace and contextual action layer.
+- Body condition, stamina, carrying capacity and injuries influence play.
+- Controller, keyboard/mouse and touch input are separate adapters.
 
-Keep observed descriptions, witness confidence, collected evidence, and investigation status distinct. An NPC memory is not automatically admissible or verified evidence. Regional heat is a gameplay abstraction and should not imply real-world law-enforcement accuracy.
+## First playable district
 
-## Careers and branching life
+Little Village / 26th Street is the first vertical slice. It should grow from a blockout into a believable street with authored buildings, storefronts, sidewalks, lighting, traffic, pedestrians, sound and interiors.
 
-Initial career families:
-- CPD pathway.
-- CFD pathway.
-- Construction and skilled trades.
-- Neighborhood business ownership.
-- Street crew and illicit-economy storylines.
-
-Career tracks create different schedules, responsibilities, access, and moral conflicts. They should intersect. Example: a firefighter may be called to a building connected to a rival; a business owner may face protection pressure; a police character may encounter a childhood friend on the opposite side of an investigation.
-
-## Relationships and household
-
-Dating, friendship, rivalry, marriage, and family use persistent relationship records. A spouse is an independent character with their own career, location, schedule, finances, relationships, and body state. Household accounts are shared only where explicitly designated.
-
-Character switching must stage the incoming character's current world state before switching control. The inactive character advances through bounded offline simulation; it must not run full physics or unrestricted AI in the background.
-
-## Reputation and Fear
-
-Player Reputation and Fear are independent gauges. They are not opposites and must not be collapsed into one morality score.
-
-NPC-specific relationship dimensions include Trust, Grudge, Loyalty, and Suspicion. A shopkeeper can trust the player personally while fearing the player's associates. A police officer can respect professionalism while suspecting criminal involvement.
-
-Choices produce context-specific outcomes. Reputation and Fear changes are proposed by the interaction resolver and committed only after the consequence gate accepts the event.
-
-## First vertical slice
-
-- One Little Village street segment and the Arch starting point.
-- One player character.
-- Three authored NPCs using the common AVA-Lite model.
-- One taqueria interaction and one gym interaction.
-- One drivable vehicle with fuel, damage, and trunk inventory.
-- One introductory interaction for a public-service or business career.
-- D-pad conversation controls, seated locomotion, head-look, recenter, and comfort settings.
-- Save/reload and deterministic replay tests.
+The first UE5 C++ greybox is only a technical starting point. It does not yet implement the full systems above.

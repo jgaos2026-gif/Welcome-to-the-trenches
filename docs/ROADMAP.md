@@ -1,78 +1,75 @@
 # Development Roadmap
 
-Roadmap items are planned work, not completed features. Each phase has an exit gate.
+All items are planned until their exit evidence is recorded. The active game is the UE5 first-person version set in Chicago, Summer 2015.
 
-## Phase 0 — Repository and domain foundation
+## Phase 0 — UE5 project foundation
 
-- [x] Establish repository and README.
-- [x] Record game design, architecture, memory, NPC, VR, and claim boundaries.
-- [ ] Add compilable C# domain library and tests.
-- [ ] Add CI build/test workflow.
-- [ ] Select Unity editor version and Android target phone.
+- [x] Create separate branch for the Chicago 2015 UE5 version.
+- [x] Add UE5 project descriptor, C++ game/editor targets and module.
+- [x] Add first-person character, camera, movement and interaction source.
+- [x] Add runtime-generated Little Village greybox source.
+- [x] Correct repository identity and archive the old 2D browser prototype.
+- [ ] Compile in a named Unreal Engine 5 installation.
+- [ ] Complete the first editor-play acceptance test.
 
-**Exit gate:** Clean command-line build, automated tests, and a reviewed data contract.
+**Exit gate:** Clean UE5 compile and recorded first-person movement/interaction test.
 
-## Phase 1 — Deterministic simulation core
+## Phase 1 — First playable street
 
-- [ ] Character and household state.
-- [ ] Inventory containers and capacity validation.
-- [ ] Vehicle fuel, condition, ownership, and trunk container.
-- [ ] World clock and deterministic schedule advancement.
-- [ ] NPC ABC decision function and XYZ schedule model.
-- [ ] Conversation choice resolver and relationship effects.
-- [ ] Versioned save format and atomic checkpoint strategy.
+- [ ] Replace primitive cubes with a properly proportioned 26th Street blockout.
+- [ ] Add sidewalk, curb, street markings, lighting and readable signage.
+- [ ] Add player collision tuning, sprint, crouch and interaction prompt UI.
+- [ ] Add first authored storefront exterior and one enterable interior.
+- [ ] Add basic audio ambience and a working pause/settings menu.
 
-**Exit gate:** Repeatable tests prove the same inputs and tick sequence produce the same committed state.
+**Exit gate:** A player can explore the block, enter a building and complete a small interaction loop.
 
-## Phase 2 — Unity and seated VR shell
+## Phase 2 — Character and world foundation
 
-- [ ] Pin Unity editor version.
-- [ ] Select and pin XR provider after device compatibility check.
-- [ ] Create Android build target and controller input adapter.
-- [ ] Implement independent body yaw and 3DoF head-look.
-- [ ] Implement recenter and comfort options.
-- [ ] Measure baseline render and memory cost in an empty scene.
+- [ ] Establish Marcus and Renee as separate persistent protagonists.
+- [ ] Add world clock, day/night and weather baseline.
+- [ ] Add inventory, cash, body condition and save/load.
+- [ ] Add NPC identity, schedules, relationship state and simple reactions.
+- [ ] Add deterministic event records for consequential actions.
 
-**Exit gate:** Stable seated headset test on the named phone for a sustained run.
+**Exit gate:** Save/reload preserves character and world state with automated tests.
 
-## Phase 3 — Little Village vertical slice
+## Phase 3 — Living neighborhood
 
-- [ ] Greybox the Arch and one street segment.
-- [ ] Add three authored NPCs using shared cognition contracts.
-- [ ] Add taqueria and gym interactions.
-- [ ] Add one vehicle and trunk inventory.
-- [ ] Add D-pad conversation and independent Reputation/Fear.
-- [ ] Add one career introduction and one branching incident.
-- [ ] Add persistence and restart recovery.
+- [ ] Add pedestrian navigation, daily routines and local traffic.
+- [ ] Add businesses, jobs, purchases and vehicle ownership.
+- [ ] Add witness memory, reputation, fear and character-specific heat.
+- [ ] Add branching story events and neighborhood gossip.
+- [ ] Expand the playable area beyond the first block.
 
-**Exit gate:** A new player can complete the slice, quit, relaunch, and observe consistent consequences.
+**Exit gate:** A repeatable neighborhood session demonstrates persistent consequences.
 
-## Phase 4 — Neighborhood simulation
+## Phase 4 — District-scale world
 
-- [ ] Add district schedules and gossip propagation.
-- [ ] Add witnesses, incident evidence, and regional heat.
-- [ ] Add streaming states LOAD/HOLD/UNLOAD/DISTRIBUTE.
-- [ ] Add reference-protected asset eviction and memory-pressure handling.
-- [ ] Add story prediction that stages but never commits events.
+- [ ] Build Little Village streets and landmarks from verified geographic references.
+- [ ] Add streaming and bounded simulation for distant actors.
+- [ ] Add enterable interiors, transit and vehicle gameplay.
+- [ ] Add Cook County Jail as a playable custody/life system.
+- [ ] Profile memory, CPU, GPU and frame time.
 
-**Exit gate:** NPC/world simulation scales to a measured target population without violating frame-time or memory budgets.
+**Exit gate:** District traversal and simulation meet measured performance budgets.
 
-## Phase 5 — Household and broader careers
+## Phase 5 — BCT integrity and recovery
 
-- [ ] Add dating, marriage, shared household account, and children.
-- [ ] Add spouse as independent protagonist.
-- [ ] Add safe character switching and background catch-up.
-- [ ] Expand career paths and intersecting storylines.
-- [ ] Add properties, businesses, and city expansion.
+- [ ] Define versioned event and save schemas.
+- [ ] Implement OBSERVED → VERIFY → VALIDATE → CERTIFY → COMMIT boundaries.
+- [ ] Add interrupted-save, corruption, replay and rollback tests.
+- [ ] Integrate SB688/SB689 only behind explicit, testable interfaces.
+- [ ] Keep cache state separate from durable committed records.
 
-**Exit gate:** Both household protagonists retain independent state across switching, saving, and recovery.
+**Exit gate:** Repeatable tests demonstrate recovery and reject invalid state transitions.
 
-## Phase 6 — Integrity hardening and release preparation
+## Phase 6 — Platform and release
 
-- [ ] Integrate authorized SB688/SB689 boundary where appropriate.
-- [ ] Add tamper, replay, interrupted-save, corruption, and rollback tests.
-- [ ] Run accessibility, comfort, privacy, and security reviews.
-- [ ] Profile battery, thermals, memory, and frame times on supported devices.
-- [ ] Prepare store assets, privacy disclosures, device compatibility, and release pipeline.
+- [ ] Evaluate Android native and streamed UE5 delivery separately.
+- [ ] Evaluate first-person VR comfort and supported hardware.
+- [ ] Add accessibility, remappable controls and subtitles.
+- [ ] Profile battery, thermals, memory and frame time on named devices.
+- [ ] Complete privacy, security, compatibility and release reviews.
 
-**Exit gate:** Release claims match reproducible evidence and supported-device results.
+**Exit gate:** Every public feature claim is backed by reproducible tests on named supported hardware.
