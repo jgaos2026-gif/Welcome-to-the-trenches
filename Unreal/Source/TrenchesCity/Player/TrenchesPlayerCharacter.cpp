@@ -1,5 +1,5 @@
 #include "TrenchesPlayerCharacter.h"
-#include "TrenchesInteractable.h"
+#include "../World/TrenchesInteractable.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -7,7 +7,7 @@
 
 ATrenchesPlayerCharacter::ATrenchesPlayerCharacter()
 {
-    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bCanEverTick = false;
     GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
     bUseControllerRotationYaw = true;
     GetCharacterMovement()->bOrientRotationToMovement = false;
