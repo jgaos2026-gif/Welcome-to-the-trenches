@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101511"><title>Welcome to the Trenches | Demo 0.2</title>
+<style>
+:root{color-scheme:dark;--gold:#d7b36c;--ink:#101511;--panel:#172019ee;--muted:#c5c8bd}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink);color:#f4f0e6;font:14px system-ui, sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh;background:#66745c}
+.panel{background:var(--panel);border:1px solid #b58e4d88;border-radius:12px;padding:10px 12px;box-shadow:0 5px 22px #0007}
+#hud{position:fixed;top:10px;left:10px;z-index:2;min-width:180px;pointer-events:none}.brand{font-size:10px;letter-spacing:.16em;color:var(--gold);font-weight:900}.who{font-size:17px;font-weight:900;margin-top:2px}.stats{font-size:12px;color:var(--muted);margin-top:3px}
+#mission{position:fixed;right:10px;top:10px;width:min(300px,48vw);z-index:2;pointer-events:none}#mission b{font-size:10px;letter-spacing:.14em;color:var(--gold)}#task{font-size:13px;line-height:1.35;margin-top:5px}
+#prompt{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:min(440px,90vw);text-align:center}.hidden{display:none!important}
+button{border:1px solid #b58e4d;background:#293329;color:#f7f0df;border-radius:9px;padding:10px 13px;font-weight:800;touch-action:manipulation}button:active{transform:scale(.97)}button.primary{background:var(--gold);color:#17150f}
+#dialog{position:fixed;z-index:5;left:50%;bottom:15px;transform:translateX(-50%);width:min(570px,calc(100vw - 20px));display:none}#dialog h2{margin:0 0 6px;color:#f0d69e;font-size:17px}#dialog p{margin:0 0 12px;line-height:1.45;color:#e2e4dc}#choices{display:flex;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;top:22%;left:50%;transform:translate(-50%,-8px);z-index:6;opacity:0;transition:.18s;background:#101811;border:1px solid var(--gold);border-radius:30px;padding:9px 15px;pointer-events:none}#toast.show{opacity:1;transform:translate(-50%,0)}
+#stick{position:fixed;left:14px;bottom:15px;width:122px;height:122px;border-radius:50%;border:1px solid #ffffff66;background:#101a;z-index:3;touch-action:none}#nub{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:#d7b36ccc;border:2px solid #f6e6c1;pointer-events:none}
+#buttons{position:fixed;right:12px;bottom:17px;z-index:3;display:flex;gap:7px}#buttons button{min-width:64px;min-height:56px;background:#101b}#buttons #use{background:var(--gold);color:#17150f;min-width:82px}
+#journal{position:fixed;left:10px;bottom:10px;z-index:2;font-size:10px;color:#e5e1d299;pointer-events:none}
+@media(min-width:800px){#stick{width:132px;height:132px}#nub{left:42px;top:42px}#buttons{right:22px;bottom:22px}}
+</style></head>
+<body>
+<canvas id="world" aria-label="Little Village playable neighborhood"></canvas>
+<section id="hud" class="panel"><div class="brand">JGA ENTERPRISES · CHICAGO 1998</div><div id="who" class="who">MARCUS</div><div id="stats" class="stats"></div></section>
+<section id="mission" class="panel"><b>YOUR FIRST WEEK · LITTLE VILLAGE</b><div id="task"></div></section>
+<div id="prompt" class="panel"><div class="brand">WEST 26TH STREET · SUMMER 1998</div><h1>WELCOME TO THE TRENCHES</h1><p>Two lives. One neighborhood. Every choice leaves a mark.</p><p><b>Move:</b> WASD / arrows / touch stick<br><b>Interact:</b> E / INTERACT · <b>Switch:</b> TAB / SWITCH</p><button id="begin" class="primary">START THE DAY</button></div>
+<div id="toast"></div><div id="stick"><div id="nub"></div></div>
+<div id="buttons"><button id="swap">SWITCH</button><button id="use">INTERACT</button></div>
+<section id="dialog" class="panel"><h2 id="speaker"></h2><p id="words"></p><div id="choices"></div></section>
+<div id="journal">LOCAL SAVE · CONSEQUENCE LEDGER · DEMO 0.2</div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d');
+let W=innerWidth,H=innerHeight,D=Math.min(devicePixelRatio||1,2),running=false,dialogOpen=false,last=0,toastId=0;
+function resize(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);canvas.width=W*D;canvas.height=H*D;ctx.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);resize();
+const map={w:1600,h:1100,road:{x:0,y:410,w:1600,h:250}};
+const state={active:'Marcus',tick:0,mission:0,characters:{
+Marcus:{x:540,y:570,cash:35,energy:100,rep:0,fear:0,skills:{people:0,work:0},relationships:{Rosa:0,Johnson:0},experience:0},
+Renee:{x:590,y:570,cash:48,energy:100,rep:0,fear:0,skills:{people:0,work:0},relationships:{Rosa:0,Johnson:0},experience:0}},
+ledger:[],worldTime:16.0};
+const player={x:540,y:570,dir:0},input={x:0,y:0,keys:{}};
+const blocks=[
+{x:80,y:80,w:280,h:220,label:'APARTMENTS',c:'#82745f'},{x:450,y:75,w:260,h:225,label:'LAUNDROMAT',c:'#6e817b'},
+{x:800,y:75,w:290,h:225,label:'TAQUERIA',c:'#ad7645'},{x:1180,y:75,w:320,h:225,label:'AUTO SHOP',c:'#697985'},
+{x:70,y:790,w:310,h:220,label:'COMMUNITY CENTER',c:'#897a61'},{x:460,y:790,w:280,h:220,label:'CORNER STORE',c:'#9b895b'},
+{x:830,y:790,w:300,h:220,label:'GYM',c:'#657d72'},{x:1200,y:790,w:300,h:220,label:'CHURCH',c:'#8c8174'}];
+const npcs=[
+{id:'phone',name:'Payphone',x:680,y:545,color:'#d5b66c',role:'26TH STREET'},
+{id:'rosa',name:'Rosa',x:945,y:365,color:'#d9a06c',role:'TAQUERIA OWNER'},
+{id:'johnson',name:'Mr. Johnson',x:280,y:710,color:'#a8b4a1',role:'NEIGHBOR'},
+{id:'tony',name:'Tony',x:750,y:720,color:'#bb876f',role:'MECHANIC'},
+{id:'nia',name:'Nia',x:1110,y:690,color:'#b69bc4',role:'LOCAL'},
+{id:'gym',name:'Coach Ellis',x:980,y:755,color:'#d3a15f',role:'GYM COACH'}];
+const solid=blocks.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
+const taskText=['Find the payphone on 26th Street.','Talk to Rosa at the taqueria.','Bring Mr. Johnson his groceries.','Return to Rosa for your pay.','First errand complete. Explore, train, and meet the block.'];
+function active(){return state.characters[state.active]}
+function save(){try{localStorage.setItem('trenches-demo-v02',JSON.stringify(state))}catch(e){toast('Save unavailable in this browser.')}}
+function load(){try{const raw=localStorage.getItem('trenches-demo-v02');if(!raw)return;const s=JSON.parse(raw);if(!s||!s.characters?.Marcus||!s.characters?.Renee)return;Object.assign(state,s);state.active=state.active==='Renee'?'Renee':'Marcus';Object.assign(player,state.characters[state.active])}catch(e){toast('Save could not be read. Starting fresh.')}}
+function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastId);toastId=setTimeout(()=>$('toast').classList.remove('show'),1800)}
+function hud(){$('who').textContent=state.active.toUpperCase();const c=active();$('stats').textContent='$'+c.cash+' · Energy '+Math.round(c.energy)+' · Rep '+c.rep+' · Fear '+c.fear;$('task').textContent=taskText[state.mission]}
+function record(type,detail,actor=state.active){state.ledger.push({id:state.ledger.length+1,tick:state.tick,actor,type,detail});if(state.ledger.length>100)state.ledger.shift()}
+function consequence(type,detail,fn){const before=JSON.stringify(active());fn();const after=JSON.stringify(active());if(before!==after){record(type,detail);save();hud()}}
+function switchCharacter(){if(!running||dialogOpen)return;const outgoing=active();outgoing.x=player.x;outgoing.y=player.y;state.active=state.active==='Marcus'?'Renee':'Marcus';const incoming=active();player.x=incoming.x;player.y=incoming.y;hud();toast(state.active+' takes over. Their money and progress stay separate.');save()}
+function nearest(){let found=null,dist=82;for(const n of npcs){const d=Math.hypot(n.x-player.x,n.y-player.y);if(d<dist){found=n;dist=d}}return found}
+function close(){dialogOpen=false;$('dialog').style.display='none'}
+function show(n){if(!n)return;dialogOpen=true;$('dialog').style.display='block';$('speaker').textContent=n.name+' · '+n.role;const choices=$('choices');choices.innerHTML='';let line='',opts=[];
+if(n.id==='phone'){line=state.mission===0?'The payphone rings once. A familiar voice leaves a message: Rosa at the taqueria has a small job.':'No new messages. The street keeps its own time.';opts=state.mission===0?[['Listen to the message',()=>{state.mission=1;active().experience+=3;record('MISSION_LEAD','Accepted Rosa lead');close();hud();save();toast('New lead: Rosa at the taqueria.')}],['Walk away',close]]:[['Step away',close]]}
+else if(n.id==='rosa'){line=state.mission===1?'“Mr. Johnson needs groceries carried over. Help him out and come back. I pay people who show up.”':state.mission===3?'“You came through. Here is something for your time.”':'“This block runs on people looking out for each other. What can I get you?”';if(state.mission===1)opts=[['Take the delivery',()=>{state.mission=2;consequence('CHOICE','Accepted Rosa delivery',()=>{active().rep+=1;active().relationships.Rosa+=1;active().skills.people+=1;active().experience+=5});close();toast('Delivery added to your day.')}],['Ask about the block',()=>{consequence('SOCIAL','Asked Rosa about the neighborhood',()=>{active().relationships.Rosa+=1;active().rep+=1});close();toast('Rosa remembers that you listened.')}]];else if(state.mission===3)opts=[['Collect $20',()=>{consequence('PAYMENT','Completed delivery and collected $20',()=>{active().cash+=20;active().rep+=2;active().relationships.Rosa+=2;active().experience+=12;active().skills.work+=1});state.mission=4;record('MISSION_COMPLETE','First neighborhood errand completed');close();hud();save();toast('$20 earned. Your reputation grew.')}],['Talk a little longer',()=>{consequence('SOCIAL','Stayed to talk with Rosa',()=>{active().relationships.Rosa+=1;active().rep+=1});close()}]];else opts=[['Buy a taco · $5',()=>{if(active().cash<5){toast('Not enough cash.');return}consequence('PURCHASE','Bought a taco for $5',()=>{active().cash-=5;active().energy=Math.min(100,active().energy+12);active().relationships.Rosa+=1});close();toast('Taco bought. Energy restored.')}],['Say goodbye',close]]}
+else if(n.id==='johnson'){line=state.mission===2?'“Could you carry these groceries inside? My knees are giving me trouble today.”':'“Good to see you. Small things matter around here.”';opts=state.mission===2?[['Carry the groceries',()=>{state.mission=3;consequence('HELP','Delivered groceries to Mr. Johnson',()=>{active().energy=Math.max(0,active().energy-7);active().rep+=2;active().relationships.Johnson+=2;active().skills.people+=1;active().experience+=8});close();toast('Delivery complete. Rosa is waiting.')}],['Not right now',close]]:[['Check in on him',()=>{consequence('SOCIAL','Checked in with Mr. Johnson',()=>{active().relationships.Johnson+=1;active().rep+=1});close();toast('A neighbor remembers the visit.')}],['Leave',close]]}
+else if(n.id==='gym'){line='Coach Ellis looks up from the clipboard. “Twenty minutes on the bag or some basic conditioning. Costs $8. You decide.”';opts=[['Train · $8',()=>{if(active().cash<8){toast('Not enough cash.');return}consequence('TRAINING','Completed a gym session',()=>{active().cash-=8;active().energy=Math.max(0,active().energy-15);active().skills.work+=2;active().experience+=10});close();toast('Training complete. Work skill increased.')}],['Maybe later',close]]}
+else if(n.id==='tony'){line='Tony taps the hood of a parked sedan. “One day we will get you behind the wheel. First, learn the neighborhood.”';opts=[['Ask about the shop',()=>{consequence('SOCIAL','Talked shop with Tony',()=>{active().relationships.Tony=(active().relationships.Tony||0)+1;active().rep+=1});close()}],['Leave',close]]}
+else{line='Nia nods toward the block. “Everybody has a story. Slow down long enough and people might tell you theirs.”';opts=[['Listen',()=>{consequence('SOCIAL','Listened to Nia',()=>{active().rep+=1;active().experience+=2});close()}],['Move along',close]]}
+$('words').textContent=line;for(const [label,fn] of opts){const b=document.createElement('button');b.textContent=label;b.addEventListener('click',fn);choices.appendChild(b)}}
+function interact(){if(!running||dialogOpen)return;const n=nearest();if(n)show(n);else toast('Move closer to someone or something.')}
+function collides(x,y){if(x<20||y<20||x>map.w-20||y>map.h-20)return true;return solid.some(b=>x+12>b.x&&x-12<b.x+b.w&&y+12>b.y&&y-12<b.y+b.h)}
+function move(dt){if(!running||dialogOpen)return;let dx=input.x+(input.keys.d||input.keys.ArrowRight?1:0)-(input.keys.a||input.keys.ArrowLeft?1:0),dy=input.y+(input.keys.s||input.keys.ArrowDown?1:0)-(input.keys.w||input.keys.ArrowUp?1:0),len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len}const c=active(),speed=c.energy<12?135:185,nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt;if(!collides(nx,player.y))player.x=nx;if(!collides(player.x,ny))player.y=ny;if(len>.08){player.dir=Math.atan2(dy,dx);c.energy=Math.max(0,c.energy-dt*.38)}else c.energy=Math.min(100,c.energy+dt*.2);c.x=player.x;c.y=player.y}
+function round(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function world(){ctx.fillStyle='#68795f';ctx.fillRect(0,0,map.w,map.h);ctx.fillStyle='#4b514c';ctx.fillRect(map.road.x,map.road.y,map.road.w,map.road.h);ctx.fillStyle='#a49d8a';ctx.fillRect(0,400,map.w,10);ctx.fillRect(0,660,map.w,10);ctx.strokeStyle='#d2c39a';ctx.lineWidth=3;ctx.setLineDash([26,24]);ctx.beginPath();ctx.moveTo(0,535);ctx.lineTo(map.w,535);ctx.stroke();ctx.setLineDash([]);
+for(const b of blocks){round(b.x+6,b.y+8,b.w,b.h,6,'#20251f');round(b.x,b.y,b.w,b.h,6,b.c);ctx.fillStyle='#e1d4b1';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(b.label,b.x+b.w/2,b.y+23);ctx.fillStyle='#344044';for(let x=b.x+22;x<b.x+b.w-18;x+=52){ctx.fillRect(x,b.y+42,27,24);ctx.fillRect(x,b.y+b.h-38,27,23)}}
+ctx.fillStyle='#445b40';for(let i=0;i<13;i++){ctx.beginPath();ctx.arc(35+i*125,370+(i%2)*12,12,0,Math.PI*2);ctx.fill()}
+for(const [x,y,c] of [[220,460,'#a34c40'],[530,615,'#c4bba1'],[1320,480,'#607b91'],[1080,625,'#859a76']]){round(x,y,56,27,7,'#202521');round(x+3,y+3,50,21,5,c)}
+ctx.fillStyle='#e2d8bd';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText('W 26TH STREET',560,520)}
+function actor(x,y,color,name,playerActor=false){ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(x,y+11,12,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#25221d';ctx.beginPath();ctx.arc(x,y-3,4,0,Math.PI*2);ctx.fill();if(playerActor){ctx.strokeStyle='#f0d18c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.stroke()}ctx.fillStyle='#fff4df';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText(name,x,y-18)}
+function draw(){ctx.clearRect(0,0,W,H);const scale=Math.min(W/850,H/570,1.35),ww=W/scale,wh=H/scale,cx=Math.max(0,Math.min(map.w-ww,player.x-ww/2)),cy=Math.max(0,Math.min(map.h-wh,player.y-wh/2));ctx.save();ctx.scale(scale,scale);ctx.translate(-cx,-cy);world();for(const n of npcs){actor(n.x,n.y,n.color,n.name);if(Math.hypot(n.x-player.x,n.y-player.y)<100){ctx.strokeStyle='#e1c06d';ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(n.x,n.y,25,0,Math.PI*2);ctx.stroke();ctx.setLineDash([])}}actor(player.x,player.y,state.active==='Marcus'?'#d6ad58':'#b9a4d1',state.active,true);ctx.restore()}
+function loop(t){const dt=Math.min((t-last)/1000||0,.04);last=t;if(running){move(dt);state.tick++;state.worldTime=(state.worldTime+dt*.025)%24;if(state.tick%300===0)save()}draw();requestAnimationFrame(loop)}
+function begin(){running=true;$('prompt').classList.add('hidden');hud();toast('Summer 1998. Make your first move.')}
+$('begin').addEventListener('click',begin);$('use').addEventListener('click',interact);$('swap').addEventListener('click',switchCharacter);
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='Tab'){e.preventDefault();switchCharacter()}else if(e.key.toLowerCase()==='e')interact();else if(e.key==='Escape')close();input.keys[e.key]=true});
+addEventListener('keyup',e=>input.keys[e.key]=false);
+const stick=$('stick'),nub=$('nub');let pointer=null;function stickMove(e){const r=stick.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.36),dy=(e.clientY-r.top-r.height/2)/(r.height*.36),l=Math.hypot(dx,dy),k=Math.max(1,l);input.x=dx/k;input.y=dy/k;nub.style.transform='translate('+input.x*27+'px,'+input.y*27+'px)'}
+stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);stickMove(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===pointer)stickMove(e)});function release(e){if(e.pointerId===pointer){pointer=null;input.x=0;input.y=0;nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+load();hud();addEventListener('beforeunload',save);setInterval(save,5000);requestAnimationFrame(loop);
+})();
+</script></body></html>
