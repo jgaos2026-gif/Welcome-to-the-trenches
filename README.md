@@ -44,7 +44,7 @@ This describes the target contract, not a claim that production SB688/SB689 inte
 | Final Chicago art, traffic, autonomous NPCs, missions, persistence | Not implemented |
 | Android and VR packaging | Not implemented |
 
-The old root-level 2D browser experiment is archived on the historical branch. The current UE5 branch is `ue5-chicago-2015-first-person`.
+The old root-level 2D browser experiment is preserved on the original `main` branch. The current UE5 branch is `ue5-chicago-2015-first-person`.
 
 ## Engineering rules
 
