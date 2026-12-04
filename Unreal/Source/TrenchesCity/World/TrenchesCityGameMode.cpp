@@ -2,6 +2,7 @@
 #include "../Player/TrenchesPlayerCharacter.h"
 #include "TrenchesInteractable.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -24,7 +25,7 @@ void ATrenchesCityGameMode::PostLogin(APlayerController* NewPlayer)
     Super::PostLogin(NewPlayer);
     if (!NewPlayer || !PlayerCharacterClass || !GetWorld()) return;
 
-    const FVector StartLocation(0.0f, -250.0f, 120.0f);
+    const FVector StartLocation(0.0f, -250.0f, 100.0f);
     ATrenchesPlayerCharacter* Player = GetWorld()->SpawnActor<ATrenchesPlayerCharacter>(
         PlayerCharacterClass, StartLocation, FRotator::ZeroRotator);
     if (Player)
@@ -56,7 +57,7 @@ void ATrenchesCityGameMode::SpawnLandmark(const FVector& Location, const FText& 
     if (Landmark)
     {
         Landmark->DisplayName = Name;
-        Landmark->SetActorScale3D(FVector(0.65f, 0.65f, 1.25f));
+        Landmark->SetActorScale3D(FVector(0.65f, 0.65f, 2.0f));
     }
 }
 
