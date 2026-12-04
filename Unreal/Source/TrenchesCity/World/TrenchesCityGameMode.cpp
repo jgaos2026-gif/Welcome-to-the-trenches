@@ -25,7 +25,7 @@ void ATrenchesCityGameMode::PostLogin(APlayerController* NewPlayer)
     Super::PostLogin(NewPlayer);
     if (!NewPlayer || !PlayerCharacterClass || !GetWorld()) return;
 
-    const FVector StartLocation(0.0f, -250.0f, 100.0f);
+    const FVector StartLocation(0.0f, -250.0f, 120.0f);
     ATrenchesPlayerCharacter* Player = GetWorld()->SpawnActor<ATrenchesPlayerCharacter>(
         PlayerCharacterClass, StartLocation, FRotator::ZeroRotator);
     if (Player)
