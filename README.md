@@ -3,7 +3,7 @@
 **A JGA Enterprises game project**  
 A seated, phone-powered VR open-world life simulator set in a stylized, research-informed 1998 Chicago.
 
-> **Project status:** A first browser-playable 2D neighborhood prototype now exists at [index.html](index.html). It is not a finished game, Unity project, Android APK, or verified VR build. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md) for controls, implemented scope, limitations, and acceptance tests.
+> **Playable now:** [Demo 0.2 — Little Village](demo-v02.html) adds a second browser-playable slice with Marcus/Renee state separation, a payphone-to-delivery mission, purchases, gym training, and a local consequence journal. [Demo 0.2 notes and acceptance checklist](docs/DEMO_V02.md). This is still a 2D browser prototype, not a Unity project, Android APK, or verified VR build. The original [Prototype 0.1](index.html) remains available.
 
 ## Vision
 
@@ -120,7 +120,7 @@ The first slice is deliberately small:
 
 The repository now contains a browser-playable, top-down Little Village prototype with Marcus/Renee switching, touch and keyboard controls, neighborhood interactions, an introductory errand, and local autosave. It remains a small 2D vertical-slice prototype. Android device validation, Unity integration, XR/VR, autonomous NPC simulation, vehicles, and production persistence are not complete. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md), [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md), and [Roadmap](docs/ROADMAP.md).
 
-## Ownership and credits
+## Current playable build\n\nOpen [demo-v02.html](demo-v02.html) in a modern browser. Desktop controls: WASD/arrows, E to interact, Tab to switch. Touch controls: virtual stick, INTERACT, SWITCH. Progress is stored in browser local storage. The engine-independent domain extraction target is documented in [Core Contracts](src/Trenches.Core/CONTRACTS.md).\n\n## Ownership and credits
 
 Project: **Welcome to the Trenches: Chicago 1998**  
 Developer: **JGA Enterprises (Jay's Graphic Arts)**  
