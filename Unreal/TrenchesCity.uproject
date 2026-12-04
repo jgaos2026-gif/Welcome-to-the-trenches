@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "",
+  "Category": "Games",
+  "Description": "Welcome to the Trenches: Chicago Barrios. First-person Unreal Engine 5 open-world prototype.",
+  "Modules": [
+    {
+      "Name": "TrenchesCity",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
