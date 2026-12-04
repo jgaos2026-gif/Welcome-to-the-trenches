@@ -55,7 +55,7 @@ The durable store is the source of truth. RAM is a bounded cache. Eviction must 
 
 The intended state lifecycle is:
 
-`OBSERVED \u2192 VERIFY \u2192 VALIDATE \u2192 CERTIFY \u2192 COMMIT`
+`OBSERVED → VERIFY → VALIDATE → CERTIFY → COMMIT`
 
 The game may simulate and stage candidate events, but only the authoritative consequence layer may commit world-changing outcomes. SB688-style integrity interfaces must not self-certify. The first prototype will use explicit interfaces and local test implementations; production signing, external anchoring, and independent certification are not claimed.
 
@@ -68,6 +68,7 @@ The game may simulate and stage candidate events, but only the authoritative con
 ├── docs/
 │   ├── GAME_DESIGN.md
 │   ├── ARCHITECTURE.md
+│   ├── STITCH_BRICK_PROTOCOL.md
 │   ├── NPC_COGNITION.md
 │   ├── MEMORY_AND_STREAMING.md
 │   ├── VR_AND_INPUT.md
@@ -82,6 +83,8 @@ The game may simulate and stage candidate events, but only the authoritative con
 └── tests/
     └── Trenches.Core.Tests/
 ```
+
+The [Stitch Brick Expansion Protocol](docs/STITCH_BRICK_PROTOCOL.md) defines the seven acceptance rules, Brick 1 prerequisite, sequential integration, failure isolation, and required evidence for every future system brick.
 
 ## Build and test
 
@@ -115,6 +118,7 @@ The first slice is deliberately small:
 - Keep Unity/XR, storage, audio, and platform APIs behind adapters.
 - Measure on the actual Android target before claiming frame rate, memory use, battery life, or thermal stability.
 - No autonomous real-world calls, payments, messages, or external actions are part of this game architecture.
+- Follow the [Stitch Brick Expansion Protocol](docs/STITCH_BRICK_PROTOCOL.md): Brick 1 must stand alone, and each later whole-system brick must pass independent, integration, regression, and detach/recovery acceptance before it is accepted.
 
 ## Current status
 
