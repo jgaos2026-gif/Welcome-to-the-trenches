@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Welcome to the Trenches: Chicago Barrios — Demo 0.8</title>
+<style>
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:#07070b;color:#f4f1ea;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;touch-action:none}
+  canvas{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  #hud-top{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px;z-index:5}
+  .pill{background:rgba(10,12,18,.84);border:1px solid rgba(255,211,107,.35);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.35}
+  .pill b{color:#ffd36b}
+  .ok{color:#5cff91}.warn{color:#ffca58}.bad{color:#ff6b7f}
+  #controls-top{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+  button,.btn-lbl{background:rgba(14,16,24,.92);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}
+  button:active,.btn-lbl:active{transform:scale(.97)}
+  #dialogue-box{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);width:min(640px,94vw);background:rgba(9,11,16,.95);border:1px solid #ffd36b;border-radius:10px;padding:12px 14px;display:none;z-index:10}
+  #dialogue-box h4{margin:0 0 4px;color:#ffd36b;font-size:14px}
+  #dialogue-box p{margin:0 0 10px;font-size:13px;color:#e8e4dc}
+  #dialogue-choices{display:flex;flex-wrap:wrap;gap:6px}
+  #dialogue-choices button{background:#1b2030;border-color:#ffd36b88;text-align:left}
+  #audit-drawer{position:fixed;top:52px;right:8px;width:min(410px,94vw);max-height:72vh;overflow:auto;background:rgba(8,10,15,.96);border:1px solid #59dfff88;border-radius:10px;padding:10px;font-size:11px;display:none;z-index:12}
+  #audit-drawer pre{white-space:pre-wrap;word-break:break-all;background:#04060a;padding:6px;border-radius:6px;border:1px solid #223}
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="450"></canvas>
+
+<div id="hud-top">
+  <div class="pill" id="stats-pill">
+    <b>26TH ST · LITTLE VILLAGE · SUMMER 2015</b> <span id="clock-txt">18:30</span><br>
+    Zone: <b id="zone-txt">26th St Corridor</b> · Cam: <b id="cam-txt">1ST PERSON</b> · Cash: <b id="cash-txt">$140</b> · Rep: <b id="rep-txt">10</b> · Heat: <b id="heat-txt">0</b><br>
+    Mission: <span id="mission-txt">Check in with Don Mateo at Panaderia Luz</span>
+  </div>
+  <div id="controls-top">
+    <button id="btn-cam" title="Toggle 1st/3rd Person (V)">Cam [V]</button>
+    <button id="btn-save" title="Certify Phoenix Checkpoint">Save</button>
+    <button id="btn-phoenix" title="Simulate Corruption & Test Phoenix Recovery">Phoenix Test</button>
+    <button id="btn-spine" title="Inspect SB688/BCT Spine & Test Results">Spine & Tests</button>
+    <label class="btn-lbl">Photos<input id="f" type="file" accept="image/*" multiple hidden></label>
+  </div>
+</div>
+
+<div id="dialogue-box">
+  <h4 id="dlg-speaker">Speaker</h4>
+  <p id="dlg-text">...</p>
+  <div id="dlg-choices"></div>
+</div>
+
+<div id="audit-drawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <b style="color:#59dfff">DEMO 0.8 · SOVEREIGN CORE & TEST AUDIT</b>
+    <button onclick="document.getElementById('audit-drawer').style.display='none'">Close</button>
+  </div>
+  <div id="audit-status"></div>
+  <pre id="audit-log"></pre>
+</div>
+
+<script>
+/* ============================================================================
+   1. SOVEREIGN GAME CORE v1.0 (Airlock -> Verify -> Validate -> Certify -> Spine -> Phoenix)
+   ============================================================================ */
+function fnv1a64(str) {
+  let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+
+function canonicalJSON(obj) {
+  if (obj === null || typeof obj !== 'object') return JSON.stringify(obj);
+  if (Array.isArray(obj)) return '[' + obj.map(canonicalJSON).join(',') + ']';
+  const keys = Object.keys(obj).sort();
+  return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalJSON(obj[k])).join(',') + '}';
+}
+
+class SovereignGameCore {
+  constructor(provisionedKey) {
+    if (!provisionedKey || typeof provisionedKey !== 'string' || provisionedKey.length < 16) {
+      throw new Error('FAIL_CLOSED: Explicit provisioned signing key required (no random runtime keys).');
+    }
+    this.signingKey = provisionedKey;
+    this.quarantined = false;
+    this.quarantineReason = null;
+    this.seenNonces = new Set();
+    this.seq = 0;
+    this.headHash = '0000000000000000';
+    this.spine = [];
+    this.checkpoints = [];
+    this.grants = {
+      PLAYER: new Set(['MOVE', 'TURN', 'ENTER_ZONE', 'DIALOGUE_CHOICE', 'ECONOMY_TX', 'MISSION_ADVANCE', 'HEAT_EVENT', 'CHECKPOINT_SAVE']),
+      WORLD_SIM: new Set(['CLOCK_TICK', 'NPC_MOVE', 'HEAT_EVENT']),
+      PHOENIX: new Set(['PHOENIX_RESTORE'])
+    };
+    this.state = {
+      zone: 'STREET',
+      player: { x: 2.5, y: 5.5, a: 0, hp: 100, cash: 140, rep: 10, heat: 0, inventory: ['MetroCard', 'FlipPhone'] },
+      mission: { id: 'M01_CORNER_CHECKIN', stage: 0, label: 'Check in with Don Mateo at Panaderia Luz', completed: false },
+      npcs: {
+        mateo:  { name: 'Don Mateo', role: 'Panadero', zone: 'SHOP_1', x: 4.5, y: 3.2, vx: 0, trust: 15, memory: [] },
+        sofia:  { name: 'Sofia', role: 'Taquera', zone: 'SHOP_2', x: 4.5, y: 3.2, vx: 0, trust: 10, memory: [] },
+        hector: { name: 'Hector', role: 'Bootmaker', zone: 'SHOP_3', x: 4.5, y: 3.2, vx: 0, trust: 5, memory: [] },
+        dj_rey: { name: 'DJ Rey', role: 'Record Clerk', zone: 'SHOP_4', x: 4.5, y: 3.2, vx: 0, trust: 20, memory: [] },
+        rosa:   { name: 'Doña Rosa', role: 'Lavanderia', zone: 'STREET', x: 14.5, y: 7.8, vx: -0.4, trust: 12, memory: [] },
+        cruz:   { name: 'Cruz', role: 'Block Runner', zone: 'STREET', x: 6.5, y: 3.0, vx: 0.55, trust: 0, memory: [] }
+      },
+      worldTimeMin: 18 * 60 + 30,
+      lastRecovery: null
+    };
+  }
+
+  sign(str) {
+    return fnv1a64(this.signingKey + '|' + str);
+  }
+
+  airlock(req) {
+    if (this.quarantined && req.type !== 'PHOENIX_RESTORE') {
+      return { ok: false, reason: 'SYSTEM_QUARANTINED' };
+    }
+    if (!req || typeof req !== 'object') return { ok: false, reason: 'MALFORMED_ENVELOPE' };
+    const allowedKeys = new Set(['actor', 'type', 'nonce', 'payload', 'payloadHash']);
+    for (const k of Object.keys(req)) {
+      if (!allowedKeys.has(k)) return { ok: false, reason: 'UNKNOWN_FIELD:' + k };
+    }
+    const grant = this.grants[req.actor];
+    if (!grant || !grant.has(req.type)) return { ok: false, reason: 'CAPABILITY_OUTSIDE_GRANT' };
+    if (!req.nonce || typeof req.nonce !== 'string') return { ok: false, reason: 'MISSING_NONCE' };
+    if (this.seenNonces.has(req.nonce)) return { ok: false, reason: 'REPLAY_NONCE_REJECTED' };
+    return { ok: true };
+  }
+
+  verify(req) {
+    if (!req.payload || typeof req.payload !== 'object') return { ok: false, reason: 'MISSING_PAYLOAD' };
+    const computed = fnv1a64(canonicalJSON(req.payload));
+    if (req.payloadHash && req.payloadHash !== computed) {
+      return { ok: false, reason: 'DIGEST_MISMATCH' };
+    }
+    return { ok: true, digest: computed };
+  }
+
+  validate(req) {
+    const s = this.state;
+    const p = req.payload;
+    switch (req.type) {
+      case 'MOVE':
+        if (typeof p.x !== 'number' || typeof p.y !== 'number' || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+          return { ok: false, reason: 'INVALID_COORDS' };
+        }
+        if (Math.hypot(p.x - s.player.x, p.y - s.player.y) > 2.5) {
+          return { ok: false, reason: 'TELEPORT_BOUNDS_EXCEEDED' };
+        }
+        return { ok: true };
+      case 'TURN':
+        if (typeof p.a !== 'number' || !Number.isFinite(p.a)) return { ok: false, reason: 'INVALID_ANGLE' };
+        return { ok: true };
+      case 'ENTER_ZONE':
+        if (!['STREET', 'SHOP_1', 'SHOP_2', 'SHOP_3', 'SHOP_4', 'SHOP_5'].includes(p.zone)) {
+          return { ok: false, reason: 'UNKNOWN_ZONE' };
+        }
+        return { ok: true };
+      case 'ECONOMY_TX':
+        if (typeof p.deltaCash !== 'number' || !Number.isFinite(p.deltaCash)) return { ok: false, reason: 'INVALID_AMOUNT' };
+        if (s.player.cash + p.deltaCash < 0) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+        return { ok: true };
+      case 'DIALOGUE_CHOICE':
+        if (!s.npcs[p.npcId]) return { ok: false, reason: 'UNKNOWN_NPC' };
+        return { ok: true };
+      case 'MISSION_ADVANCE':
+        if (typeof p.nextStage !== 'number' || p.nextStage < s.mission.stage) {
+          return { ok: false, reason: 'NON_MONOTONIC_MISSION_STAGE' };
+        }
+        return { ok: true };
+      case 'HEAT_EVENT':
+        if (typeof p.deltaHeat !== 'number' || !Number.isFinite(p.deltaHeat)) return { ok: false, reason: 'INVALID_HEAT' };
+        return { ok: true };
+      case 'NPC_MOVE':
+        if (!s.npcs[p.npcId] || typeof p.x !== 'number' || typeof p.y !== 'number') return { ok: false, reason: 'INVALID_NPC_MOVE' };
+        return { ok: true };
+      case 'CLOCK_TICK':
+        if (typeof p.deltaMin !== 'number' || p.deltaMin < 0 || p.deltaMin > 60) return { ok: false, reason: 'INVALID_CLOCK_DELTA' };
+        return { ok: true };
+      case 'CHECKPOINT_SAVE':
+        return { ok: true };
+      case 'PHOENIX_RESTORE':
+        if (typeof p.restoredSeq !== 'number' || typeof p.cpHash !== 'string' || p.cpHash.length < 8) {
+          return { ok: false, reason: 'INVALID_RECOVERY_PROOF' };
+        }
+        return { ok: true };
+      default:
+        return { ok: false, reason: 'UNHANDLED_TYPE' };
+    }
+  }
+
+  applyMutation(req) {
+    const s = this.state;
+    const p = req.payload;
+    switch (req.type) {
+      case 'MOVE':
+        s.player.x = p.x;
+        s.player.y = p.y;
+        break;
+      case 'TURN':
+        s.player.a = p.a;
+        break;
+      case 'ENTER_ZONE':
+        s.zone = p.zone;
+        if (typeof p.spawnX === 'number') s.player.x = p.spawnX;
+        if (typeof p.spawnY === 'number') s.player.y = p.spawnY;
+        break;
+      case 'ECONOMY_TX':
+        s.player.cash += p.deltaCash;
+        if (p.addItem) s.player.inventory.push(p.addItem);
+        if (typeof p.deltaRep === 'number') s.player.rep = Math.max(0, s.player.rep + p.deltaRep);
+        break;
+      case 'DIALOGUE_CHOICE': {
+        const npc = s.npcs[p.npcId];
+        npc.trust = Math.max(-100, Math.min(100, npc.trust + (p.trustDelta || 0)));
+        if (p.memoryNote) npc.memory.push({ t: s.worldTimeMin, note: p.memoryNote });
+        if (typeof p.repDelta === 'number') s.player.rep = Math.max(0, s.player.rep + p.repDelta);
+        break;
+      }
+      case 'MISSION_ADVANCE':
+        s.mission.stage = p.nextStage;
+        if (p.label) s.mission.label = p.label;
+        s.mission.completed = !!p.completed;
+        break;
+      case 'HEAT_EVENT':
+        s.player.heat = Math.max(0, Math.min(5, s.player.heat + p.deltaHeat));
+        break;
+      case 'NPC_MOVE':
+        s.npcs[p.npcId].x = p.x;
+        s.npcs[p.npcId].y = p.y;
+        if (typeof p.vx === 'number') s.npcs[p.npcId].vx = p.vx;
+        break;
+      case 'CLOCK_TICK':
+        s.worldTimeMin = (s.worldTimeMin + p.deltaMin) % (24 * 60);
+        break;
+      case 'CHECKPOINT_SAVE':
+        break;
+      case 'PHOENIX_RESTORE':
+        s.lastRecovery = { seq: p.restoredSeq, cpHash: p.cpHash };
+        break;
+    }
+  }
+
+  propose(req) {
+    const air = this.airlock(req);
+    if (!air.ok) return { allowed: false, stage: 'AIRLOCK', reason: air.reason };
+
+    const ver = this.verify(req);
+    if (!ver.ok) return { allowed: false, stage: 'VERIFY', reason: ver.reason };
+
+    const val = this.validate(req);
+    if (!val.ok) return { allowed: false, stage: 'VALIDATE', reason: val.reason };
+
+    this.seenNonces.add(req.nonce);
+    this.applyMutation(req);
+
+    this.seq += 1;
+    const stateHash = fnv1a64(canonicalJSON(this.state));
+    const receiptBody = {
+      seq: this.seq,
+      actor: req.actor,
+      type: req.type,
+      nonce: req.nonce,
+      payloadHash: ver.digest,
+      stateHash,
+      prevHash: this.headHash
+    };
+    const hash = fnv1a64(canonicalJSON(receiptBody));
+    const seal = this.sign(hash);
+    const entry = { ...receiptBody, hash, seal };
+    this.spine.push(entry);
+    this.headHash = hash;
+
+    if (req.type === 'CHECKPOINT_SAVE') {
+      const snapshot = JSON.parse(JSON.stringify(this.state));
+      const cpHash = fnv1a64(canonicalJSON(snapshot) + '|' + hash);
+      const cpSeal = this.sign(cpHash);
+      this.checkpoints.push({ seq: this.seq, spineHead: hash, state: snapshot, cpHash, cpSeal });
+    }
+
+    return { allowed: true, receipt: entry };
+  }
+
+  verifySpine() {
+    let prev = '0000000000000000';
+    for (let i = 0; i < this.spine.length; i++) {
+      const e = this.spine[i];
+      if (e.seq !== i + 1) return { ok: false, reason: 'SEQ_GAP_AT_' + i };
+      if (e.prevHash !== prev) return { ok: false, reason: 'CHAIN_BREAK_AT_' + e.seq };
+      const body = { seq: e.seq, actor: e.actor, type: e.type, nonce: e.nonce, payloadHash: e.payloadHash, stateHash: e.stateHash, prevHash: e.prevHash };
+      if (fnv1a64(canonicalJSON(body)) !== e.hash) return { ok: false, reason: 'HASH_TAMPER_AT_' + e.seq };
+      if (this.sign(e.hash) !== e.seal) return { ok: false, reason: 'SEAL_FORGERY_AT_' + e.seq };
+      prev = e.hash;
+    }
+    const liveStateHash = fnv1a64(canonicalJSON(this.state));
+    if (this.spine.length > 0 && this.spine[this.spine.length - 1].stateHash !== liveStateHash) {
+      return { ok: false, reason: 'UNAUTHORIZED_STATE_DRIFT' };
+    }
+    return { ok: true, count: this.spine.length, head: prev };
+  }
+
+  verifyCheckpoint(cp) {
+    if (!cp) return { ok: false, reason: 'NO_CERTIFIED_CHECKPOINT' };
+    const expectedCpHash = fnv1a64(canonicalJSON(cp.state) + '|' + cp.spineHead);
+    if (expectedCpHash !== cp.cpHash || this.sign(cp.cpHash) !== cp.cpSeal) {
+      return { ok: false, reason: 'CHECKPOINT_INTEGRITY_FAILED' };
+    }
+    return { ok: true };
+  }
+
+  quarantine(reason) {
+    this.quarantined = true;
+    this.quarantineReason = reason;
+  }
+
+  phoenixRecover(checkpointIndex = -1) {
+    if (!this.quarantined) this.quarantine('RECOVERY_ENTERED_QUARANTINE');
+    const idx = checkpointIndex < 0 ? this.checkpoints.length - 1 : checkpointIndex;
+    const cp = this.checkpoints[idx];
+
+    // 1. Verify checkpoint before restore (Rule 4)
+    const preCheck = this.verifyCheckpoint(cp);
+    if (!preCheck.ok) return { ok: false, stage: 'PRE_RESTORE', reason: preCheck.reason };
+
+    // 2. Restore verified snapshot & truncate uncertified tail
+    this.state = JSON.parse(JSON.stringify(cp.state));
+    this.spine = this.spine.slice(0, cp.seq);
+    this.seq = cp.seq;
+    this.headHash = cp.spineHead;
+
+    // 3. Re-enter active play and commit certified PHOENIX_RESTORE receipt
+    this.quarantined = false;
+    this.quarantineReason = null;
+    const payload = { restoredSeq: cp.seq, cpHash: cp.cpHash };
+    const rec = this.propose({
+      actor: 'PHOENIX',
+      type: 'PHOENIX_RESTORE',
+      nonce: 'phoenix_' + cp.seq + '_' + (this.seenNonces.size + 1),
+      payload,
+      payloadHash: fnv1a64(canonicalJSON(payload))
+    });
+    if (!rec.allowed) {
+      this.quarantine('PHOENIX_RESTORE_RECEIPT_REJECTED:' + rec.reason);
+      return { ok: false, stage: rec.stage, reason: rec.reason };
+    }
+
+    // 4. Post-restore verification (Rule 4)
+    const postCheck = this.verifySpine();
+    if (!postCheck.ok) {
+      this.quarantine('POST_RESTORE_VERIFY_FAILED:' + postCheck.reason);
+      return { ok: false, stage: 'POST_RESTORE', reason: postCheck.reason };
+    }
+
+    return { ok: true, receipt: rec.receipt };
+  }
+}
+
+/* ============================================================================
+   2. INDEPENDENT BOOT VERIFICATION SUITE (Rule 5: Tested Before Claimed)
+   ============================================================================ */
+const core = new SovereignGameCore('JGA_TRENCHES_2015_LITTLE_VILLAGE_PROVISIONED_KEY_V1');
+let nonceSeq = 0;
+const makeNonce = (prefix) => `${prefix}_${++nonceSeq}`;
+
+function submitCmd(actor, type, payload) {
+  return core.propose({
+    actor,
+    type,
+    nonce: makeNonce(type),
+    payload,
+    payloadHash: fnv1a64(canonicalJSON(payload))
+  });
+}
+
+function runCoreVerificationSuite() {
+  const results = [];
+
+  // 1. Genesis checkpoint
+  const cp0 = submitCmd('PLAYER', 'CHECKPOINT_SAVE', { tag: 'DEMO_0_8_GENESIS' });
+  if (!cp0.allowed) throw new Error('Genesis checkpoint failed: ' + cp0.reason);
+  results.push('PASS: Genesis checkpoint #' + cp0.receipt.seq + ' certified');
+
+  // 2. Airlock rejects replay nonce & unknown field
+  const replay = core.propose({
+    actor: 'PLAYER', type: 'ECONOMY_TX', nonce: cp0.receipt.nonce,
+    payload: { deltaCash: 10 }, payloadHash: fnv1a64(canonicalJSON({ deltaCash: 10 }))
+  });
+  const badField = core.propose({
+    actor: 'PLAYER', type: 'ECONOMY_TX', nonce: makeNonce('BAD'), extraInjected: true,
+    payload: { deltaCash: 10 }, payloadHash: fnv1a64(canonicalJSON({ deltaCash: 10 }))
+  });
+  if (replay.allowed || badField.allowed) throw new Error('Airlock bypass detected');
+  results.push('PASS: Airlock blocked replay & unknown field');
+
+  // 3. Validate strand rejects overdraft & non-monotonic mission stage
+  const overdraft = submitCmd('PLAYER', 'ECONOMY_TX', { deltaCash: -5000 });
+  submitCmd('PLAYER', 'MISSION_ADVANCE', { nextStage: 1, label: 'Stage 1', completed: false });
+  const regressMission = submitCmd('PLAYER', 'MISSION_ADVANCE', { nextStage: 0 });
+  if (overdraft.allowed || regressMission.allowed) throw new Error('Validate rule bypass detected');
+  results.push('PASS: Validate blocked overdraft & mission regression');
+
+  // 4. Corrupted checkpoint is rejected during Phoenix pre-restore check
+  const savedBeforeCorrupt = core.checkpoints[0];
+  const tamperedCp = JSON.parse(JSON.stringify(savedBeforeCorrupt));
+  tamperedCp.state.player.cash = 999999;
+  core.checkpoints.push(tamperedCp);
+  core.quarantine('TEST_CORRUPTED_CHECKPOINT');
+  const badRestore = core.phoenixRecover(core.checkpoints.length - 1);
+  core.checkpoints.pop(); // remove synthetic test checkpoint
+  if (badRestore.ok || badRestore.reason !== 'CHECKPOINT_INTEGRITY_FAILED') {
+    throw new Error('Corrupted checkpoint was not rejected');
+  }
+  results.push('PASS: Pre-restore check rejected tampered checkpoint');
+
+  // 5. State drift -> Quarantine -> Valid Phoenix recovery -> Post-restore check
+  core.state.player.cash = 77777;
+  const drift = core.verifySpine();
+  if (drift.ok) throw new Error('Drift check failed to catch mutation');
+  core.quarantine(drift.reason);
+  const goodRestore = core.phoenixRecover(0);
+  if (!goodRestore.ok || core.state.player.cash !== 140 || !core.verifySpine().ok) {
+    throw new Error('Phoenix recovery or post-restore check failed');
+  }
+  results.push('PASS: Phoenix Quarantine -> Restore -> PHOENIX_RESTORE receipt -> Post-restore verify');
+
+  return results;
+}
+const suiteResults = runCoreVerificationSuite();
+
+/* ============================================================================
+   3. 26TH STREET & INTERIOR WORLD DATA + HYBRID PHOTO LOADER
+   ============================================================================ */
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const W = 800, H = 450, FOV = 0.68;
+
+const SHOPS = [
+  null,
+  { id: 'SHOP_1', npcKey: 'mateo',  name: 'PANADERIA LUZ',   rgb: [155, 78, 54],  item: 'Concha & Cafe', price: 6,  repGain: 3 },
+  { id: 'SHOP_2', npcKey: 'sofia',  name: 'TAQUERIA EL SOL', rgb: [168, 52, 48],  item: 'Al Pastor Combo', price: 9, repGain: 3 },
+  { id: 'SHOP_3', npcKey: 'hector', name: 'BOTAS NORTE',     rgb: [96, 74, 54],   item: 'Work Boots', price: 45, repGain: 6 },
+  { id: 'SHOP_4', npcKey: 'dj_rey', name: 'DISCOS 26',       rgb: [58, 68, 118],  item: '26th St Mixtape', price: 12, repGain: 5 },
+  { id: 'SHOP_5', npcKey: 'rosa',   name: 'LAVANDERIA',      rgb: [50, 102, 112], item: 'Clean Drop', price: 15, repGain: 4 }
+];
+
+const streetMap = [];
+for (let y = 0; y < 11; y++) {
+  streetMap[y] = [];
+  for (let x = 0; x < 32; x++) {
+    let t = 0;
+    if (y < 2 || y > 8) t = 1 + ((x / 3 | 0) + (y > 8 ? 2 : 0)) % 5;
+    if (x === 0 || x === 31) t = 9;
+    if ((x === 10 || x === 21) && (y < 2 || y > 8)) t = 0; // gangways
+    if (y === 0 || y === 10) t = t || 9;
+    streetMap[y][x] = t;
+  }
+}
+
+function makeInteriorMap(shopIdx) {
+  const m = [];
+  for (let y = 0; y < 9; y++) {
+    m[y] = [];
+    for (let x = 0; x < 9; x++) {
+      let t = 0;
+      if (x === 0 || x === 8 || y === 0 || y === 8) t = shopIdx;
+      if (y === 8 && x === 4) t = 8; // exit to 26th St
+      if (y === 2 && x >= 2 && x <= 6) t = 7; // counter
+      m[y][x] = t;
+    }
+  }
+  return m;
+}
+
+const ZONES = {
+  STREET: { map: streetMap, spawn: { x: 2.5, y: 5.5 } },
+  SHOP_1: { map: makeInteriorMap(1), spawn: { x: 4.5, y: 6.5 } },
+  SHOP_2: { map: makeInteriorMap(2), spawn: { x: 4.5, y: 6.5 } },
+  SHOP_3: { map: makeInteriorMap(3), spawn: { x: 4.5, y: 6.5 } },
+  SHOP_4: { map: makeInteriorMap(4), spawn: { x: 4.5, y: 6.5 } },
+  SHOP_5: { map: makeInteriorMap(5), spawn: { x: 4.5, y: 6.5 } }
+};
+
+const tex = [];
+for (let i = 0; i <= 9; i++) {
+  const t = document.createElement('canvas'); t.width = t.height = 128;
+  const c = t.getContext('2d'), s = SHOPS[i];
+  if (s) {
+    c.fillStyle = `rgb(${s.rgb[0]},${s.rgb[1]},${s.rgb[2]})`; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#0003';
+    for (let y = 0; y < 128; y += 8) {
+      c.fillRect(0, y, 128, 1);
+      for (let x = (y / 8 % 2) * 8; x < 128; x += 16) c.fillRect(x, y, 1, 8);
+    }
+    c.fillStyle = '#111'; c.fillRect(8, 34, 112, 22);
+    c.fillStyle = '#ffd36b'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+    c.fillText(s.name, 64, 49, 106);
+    c.fillStyle = '#f5c577'; c.fillRect(12, 64, 62, 48);
+    c.fillStyle = '#1b1d24'; c.fillRect(84, 64, 32, 64);
+    c.fillStyle = '#ffd36b'; c.fillRect(88, 94, 4, 8);
+  } else if (i === 7) {
+    c.fillStyle = '#5c3c28'; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#d9b382'; c.fillRect(0, 52, 128, 14);
+  } else if (i === 8) {
+    c.fillStyle = '#1e2430'; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#5cff91'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center';
+    c.fillText('EXIT TO 26TH', 64, 42, 110);
+  } else {
+    c.fillStyle = '#333640'; c.fillRect(0, 0, 128, 128);
+  }
+  tex[i] = t;
+}
+
+const photos = {};
+function cover(img, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), k = Math.max(w / img.width, h / img.height);
+  x.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+  return c;
+}
+function dusk(c) {
+  const x = c.getContext('2d');
+  x.globalCompositeOperation = 'source-atop';
+  x.fillStyle = 'rgba(120,55,60,.26)'; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-over';
+  return c;
+}
+document.getElementById('f').addEventListener('change', e => {
+  for (const file of e.target.files) {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const key = file.name.toLowerCase().replace(/\.[^.]+$/, '');
+      let m;
+      if ((m = key.match(/^facade([1-5])$/))) {
+        const c = dusk(cover(img, 512, 512));
+        const x = c.getContext('2d');
+        x.fillStyle = '#111'; x.fillRect(30, 140, 452, 86);
+        x.fillStyle = '#ffd36b'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center';
+        x.fillText(SHOPS[m[1]].name, 256, 198, 420);
+        tex[m[1]] = c;
+        toast('Photo mapped to ' + SHOPS[m[1]].name);
+      } else if (/^person[1-4]$/.test(key)) {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        c.getContext('2d').drawImage(img, 0, 0);
+        photos[key] = dusk(c);
+        toast('Loaded character photo ' + key);
+      } else if (key === 'skyline') {
+        photos.skyline = dusk(cover(img, 1024, 180));
+        toast('Loaded skyline photo');
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+});
+
+/* ============================================================================
+   4. DIALOGUE, CONTROLS, RENDERER & SPINE HUD
+   ============================================================================ */
+let thirdPerson = false;
+let toastMsg = 'Demo 0.8 Core Tests Passed · 26th St Ready', toastTimer = 4;
+function toast(t) { toastMsg = t; toastTimer = 3.2; }
+
+function openDialogue(npcId) {
+  const npc = core.state.npcs[npcId];
+  const shop = SHOPS.find(s => s && s.npcKey === npcId);
+  const box = document.getElementById('dialogue-box');
+  document.getElementById('dlg-speaker').textContent = `${npc.name} (${npc.role}) · Trust: ${npc.trust}`;
+  const lastMem = npc.memory.length ? ` Last note: "${npc.memory[npc.memory.length - 1].note}".` : '';
+  document.getElementById('dlg-text').textContent = `Summer 2015 on 26th Street—every move leaves a receipt.${lastMem}`;
+
+  const choices = document.getElementById('dlg-choices');
+  choices.innerHTML = '';
+
+  const addChoice = (label, fn) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => { fn(); box.style.display = 'none'; syncHUD(); };
+    choices.appendChild(b);
+  };
+
+  addChoice('Check in & build trust (+5 Trust, +2 Rep)', () => {
+    submitCmd('PLAYER', 'DIALOGUE_CHOICE', { npcId, trustDelta: 5, repDelta: 2, memoryNote: 'Checked in on 26th St' });
+    if (npcId === 'mateo' && core.state.mission.stage === 0) {
+      submitCmd('PLAYER', 'MISSION_ADVANCE', { nextStage: 1, label: 'Visit DJ Rey at Discos 26', completed: false });
+      toast('Mission updated: Visit DJ Rey at Discos 26');
+    } else if (npcId === 'dj_rey' && core.state.mission.stage === 1) {
+      submitCmd('PLAYER', 'ECONOMY_TX', { deltaCash: 65, deltaRep: 10 });
+      submitCmd('PLAYER', 'MISSION_ADVANCE', { nextStage: 2, label: 'Block Intro Complete (+$65)', completed: true });
+      toast('Mission complete: +$65 & +10 Rep certified');
+    } else {
+      toast(`${npc.name} trust updated`);
+    }
+  });
+
+  if (shop) {
+    addChoice(`Buy ${shop.item} ($${shop.price})`, () => {
+      const res = submitCmd('PLAYER', 'ECONOMY_TX', { deltaCash: -shop.price, addItem: shop.item, deltaRep: shop.repGain });
+      if (!res.allowed) toast('Rejected by Core: ' + res.reason);
+      else toast(`Bought ${shop.item} (-$${shop.price})`);
+    });
+  }
+
+  if (core.state.player.heat > 0) {
+    addChoice('Cool down heat (-1 Heat)', () => {
+      submitCmd('PLAYER', 'HEAT_EVENT', { deltaHeat: -1 });
+      toast('Heat reduced by 1');
+    });
+  }
+
+  addChoice('Step back', () => {});
+  box.style.display = 'block';
+}
+
+const keys = {};
+let moveTouch = null, lookTouch = null, moveAccum = 0, clockAccum = 0, npcAccum = 0;
+
+addEventListener('keydown', e => {
+  keys[e.code] = 1;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyV') toggleCamera();
+});
+addEventListener('keyup', e => { keys[e.code] = 0; });
+
+function toggleCamera() {
+  thirdPerson = !thirdPerson;
+  document.getElementById('cam-txt').textContent = thirdPerson ? '3RD PERSON' : '1ST PERSON';
+  toast(thirdPerson ? '3rd-Person Camera' : '1st-Person Camera');
+}
+
+function pos(e) {
+  const r = cv.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H);
+  return { x: (e.clientX - r.left - (r.width - W * s) / 2) / s, y: (e.clientY - r.top - (r.height - H * s) / 2) / s };
+}
+cv.addEventListener('pointerdown', e => {
+  const q = pos(e);
+  cv.setPointerCapture(e.pointerId);
+  if (Math.hypot(q.x - 735, q.y - 385) < 38) { interact(); return; }
+  if (q.x < W / 2) moveTouch = { id: e.pointerId, ox: q.x, oy: q.y, dx: 0, dy: 0 };
+  else lookTouch = { id: e.pointerId, x: q.x };
+});
+cv.addEventListener('pointermove', e => {
+  const q = pos(e);
+  if (moveTouch && e.pointerId === moveTouch.id) {
+    moveTouch.dx = Math.max(-1, Math.min(1, (q.x - moveTouch.ox) / 42));
+    moveTouch.dy = Math.max(-1, Math.min(1, (q.y - moveTouch.oy) / 42));
+  }
+  if (lookTouch && e.pointerId === lookTouch.id) {
+    const nextA = core.state.player.a + (q.x - lookTouch.x) * 0.0075;
+    lookTouch.x = q.x;
+    submitCmd('PLAYER', 'TURN', { a: +nextA.toFixed(4) });
+  }
+});
+for (const ev of ['pointerup', 'pointercancel']) {
+  cv.addEventListener(ev, e => {
+    if (moveTouch && e.pointerId === moveTouch.id) moveTouch = null;
+    if (lookTouch && e.pointerId === lookTouch.id) lookTouch = null;
+  });
+}
+
+let gpCooldown = 0;
+function pollGamepad(dt) {
+  gpCooldown = Math.max(0, gpCooldown - dt);
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gp = pads && pads[0];
+  if (!gp) return { f: 0, s: 0, turn: 0 };
+  const dz = v => Math.abs(v) > 0.16 ? v : 0;
+  if (gpCooldown === 0) {
+    if (gp.buttons[0]?.pressed || gp.buttons[2]?.pressed) { interact(); gpCooldown = 0.35; }
+    if (gp.buttons[3]?.pressed) { toggleCamera(); gpCooldown = 0.35; }
+    if (gp.buttons[9]?.pressed) { certifyCheckpoint(); gpCooldown = 0.5; }
+  }
+  return { f: -dz(gp.axes[1]), s: dz(gp.axes[0]), turn: dz(gp.axes[2]) * 2.4 };
+}
+
+function activeMap() { return ZONES[core.state.zone].map; }
+function isSolid(x, y) {
+  const m = activeMap(), r = m[y | 0];
+  return !r || r[x | 0] === undefined || r[x | 0] !== 0;
+}
+function isFree(x, y) {
+  const R = 0.22;
+  return !isSolid(x - R, y - R) && !isSolid(x + R, y - R) && !isSolid(x - R, y + R) && !isSolid(x + R, y + R);
+}
+
+function castRay(ox, oy, rx, ry) {
+  const m = activeMap();
+  let mx = ox | 0, my = oy | 0;
+  const ddx = Math.abs(1 / (rx || 1e-6)), ddy = Math.abs(1 / (ry || 1e-6));
+  const sx = rx < 0 ? -1 : 1, sy = ry < 0 ? -1 : 1;
+  let tx = (rx < 0 ? ox - mx : mx + 1 - ox) * ddx;
+  let ty = (ry < 0 ? oy - my : my + 1 - oy) * ddy;
+  let side = 0;
+  for (let i = 0; i < 64; i++) {
+    if (tx < ty) { tx += ddx; mx += sx; side = 0; }
+    else { ty += ddy; my += sy; side = 1; }
+    const t = m[my] && m[my][mx];
+    if (t === undefined || t !== 0) {
+      const d = side ? ty - ddy : tx - ddx;
+      let u = side ? ox + d * rx : oy + d * ry;
+      u -= Math.floor(u);
+      if ((!side && rx < 0) || (side && ry > 0)) u = 1 - u;
+      return { d: Math.max(d, 0.05), t: t === undefined ? 9 : t, u, side };
+    }
+  }
+  return { d: 64, t: 9, u: 0, side: 0 };
+}
+
+function interact() {
+  const pl = core.state.player;
+  for (const [id, npc] of Object.entries(core.state.npcs)) {
+    if (npc.zone === core.state.zone && Math.hypot(npc.x - pl.x, npc.y - pl.y) < 2.2) {
+      openDialogue(id);
+      return;
+    }
+  }
+  const h = castRay(pl.x, pl.y, Math.cos(pl.a), Math.sin(pl.a));
+  if (h.d < 2.1 && core.state.zone === 'STREET' && h.t >= 1 && h.t <= 5) {
+    const targetZone = 'SHOP_' + h.t;
+    const sp = ZONES[targetZone].spawn;
+    const res = submitCmd('PLAYER', 'ENTER_ZONE', { zone: targetZone, spawnX: sp.x, spawnY: sp.y });
+    if (res.allowed) { toast('Entered ' + SHOPS[h.t].name); syncHUD(); }
+    return;
+  }
+  if (h.d < 2.2 && core.state.zone !== 'STREET' && h.t === 8) {
+    const res = submitCmd('PLAYER', 'ENTER_ZONE', { zone: 'STREET', spawnX: 6.5, spawnY: 5.5 });
+    if (res.allowed) { toast('Returned to 26th Street'); syncHUD(); }
+    return;
+  }
+  toast('Move closer to a neighbor or door [E]');
+}
+
+function update(dt) {
+  if (core.quarantined) return;
+  const pl = core.state.player;
+  const gp = pollGamepad(dt);
+
+  const turnDelta = ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 2.2 * dt + gp.turn * dt;
+  if (turnDelta !== 0) {
+    submitCmd('PLAYER', 'TURN', { a: +(pl.a + turnDelta).toFixed(4) });
+  }
+
+  let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + gp.f;
+  let s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + gp.s;
+  if (moveTouch) { f -= moveTouch.dy; s += moveTouch.dx; }
+
+  const len = Math.max(1, Math.hypot(f, s));
+  const c = Math.cos(pl.a), sn = Math.sin(pl.a), sp = 2.8 * dt / len;
+  const nx = pl.x + (c * f - sn * s) * sp;
+  const ny = pl.y + (sn * f + c * s) * sp;
+
+  const nextX = isFree(nx, pl.y) ? nx : pl.x;
+  const nextY = isFree(pl.x, ny) ? ny : pl.y;
+  moveAccum += dt;
+  if ((Math.abs(nextX - pl.x) > 0.001 || Math.abs(nextY - pl.y) > 0.001) && moveAccum >= 0.25) {
+    moveAccum = 0;
+    submitCmd('PLAYER', 'MOVE', { x: +nextX.toFixed(3), y: +nextY.toFixed(3) });
+  }
+
+  npcAccum += dt;
+  if (npcAccum >= 0.35) {
+    npcAccum = 0;
+    for (const [id, npc] of Object.entries(core.state.npcs)) {
+      if (npc.zone !== core.state.zone || npc.vx === 0) continue;
+      if (Math.hypot(npc.x - pl.x, npc.y - pl.y) < 1.4) continue;
+      let nVx = npc.vx;
+      let nX = npc.x + nVx * 0.35;
+      if (nX < 2.2 || nX > 29.5) { nVx *= -1; nX = npc.x + nVx * 0.35; }
+      submitCmd('WORLD_SIM', 'NPC_MOVE', { npcId: id, x: +nX.toFixed(3), y: npc.y, vx: nVx });
+    }
+  }
+
+  clockAccum += dt;
+  if (clockAccum >= 2.0) {
+    clockAccum = 0;
+    submitCmd('WORLD_SIM', 'CLOCK_TICK', { deltaMin: 1 });
+    syncHUD();
+  }
+  toastTimer = Math.max(0, toastTimer - dt);
+}
+
+const zBuf = new Float32Array(W);
+function draw() {
+  const pl = core.state.player;
+  const dx = Math.cos(pl.a), dy = Math.sin(pl.a);
+  let camX = pl.x, camY = pl.y;
+  if (thirdPerson && isFree(pl.x - dx * 0.85, pl.y - dy * 0.85)) {
+    camX = pl.x - dx * 0.85;
+    camY = pl.y - dy * 0.85;
+  }
+
+  if (core.state.zone === 'STREET') {
+    const sky = g.createLinearGradient(0, 0, 0, H / 2);
+    sky.addColorStop(0, '#141333');
+    sky.addColorStop(1, '#d86c44');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H / 2);
+    if (photos.skyline) {
+      const o = ((pl.a / (Math.PI * 2) % 1 + 1) % 1) * 1024;
+      for (let x = -o; x < W; x += 1024) g.drawImage(photos.skyline, x, 0);
+    }
+    g.fillStyle = '#222328'; g.fillRect(0, H / 2, W, H / 2);
+  } else {
+    g.fillStyle = '#2a221d'; g.fillRect(0, 0, W, H / 2);
+    g.fillStyle = '#3a3028'; g.fillRect(0, H / 2, W, H / 2);
+  }
+
+  const px = -dy * FOV, py = dx * FOV;
+  for (let x = 0; x < W; x += 2) {
+    const k = 2 * x / W - 1;
+    const h = castRay(camX, camY, dx + px * k, dy + py * k);
+    const hh = H / h.d, top = H / 2 - hh * 1.05;
+    zBuf[x] = zBuf[x + 1] = h.d;
+    const T = tex[h.t] || tex[0];
+    g.drawImage(T, Math.min(T.width - 1, (h.u * T.width) | 0), 0, 1, T.height, x, top, 2, hh * 1.55);
+    g.fillStyle = `rgba(12,7,24,${Math.min(0.78, h.d / 18 + (h.side ? 0 : 0.14))})`;
+    g.fillRect(x, top, 2, hh * 1.55 + 1);
+  }
+
+  const sprites = [];
+  for (const [id, npc] of Object.entries(core.state.npcs)) {
+    if (npc.zone !== core.state.zone) continue;
+    const rx = npc.x - camX, ry = npc.y - camY;
+    sprites.push({ d: rx * dx + ry * dy, s: -rx * dy + ry * dx, id, npc, isSelf: false });
+  }
+  if (thirdPerson) {
+    const rx = pl.x - camX, ry = pl.y - camY;
+    sprites.push({ d: rx * dx + ry * dy, s: -rx * dy + ry * dx, id: 'YOU', isSelf: true });
+  }
+  sprites.filter(v => v.d > 0.25).sort((a, b) => b.d - a.d).forEach(v => {
+    const cx = W / 2 * (1 + v.s / (v.d * FOV));
+    const h = H / v.d, foot = H / 2 + h * 0.5;
+    const w = h * 0.28;
+    for (let x = Math.max(0, (cx - w / 2) | 0); x < Math.min(W, cx + w / 2); x++) {
+      if (v.d < zBuf[x]) {
+        const e = Math.abs(x - cx) / w;
+        g.fillStyle = v.isSelf ? '#ffd36b' : '#59dfff';
+        g.fillRect(x, foot - h * 0.68, 1, h * 0.68);
+        if (e < 0.26) { g.fillStyle = '#f1c29b'; g.fillRect(x, foot - h * 0.88, 1, h * 0.17); }
+      }
+    }
+    if (!v.isSelf && v.d < 6.5) {
+      g.fillStyle = '#ffd36b'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
+      g.fillText(`${v.npc.name} [E]`, cx, foot - h * 0.94);
+    }
+  });
+
+  g.fillStyle = '#ffd36b'; g.fillRect(W / 2 - 2, H / 2 - 2, 4, 4);
+  if (toastTimer > 0) {
+    g.fillStyle = 'rgba(0,0,0,.74)'; g.fillRect(W / 2 - 240, H - 46, 480, 26);
+    g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.textAlign = 'center';
+    g.fillText(toastMsg, W / 2, H - 29);
+  }
+  g.strokeStyle = 'rgba(255,211,107,.55)';
+  g.beginPath(); g.arc(735, 385, 32, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#ffd36b'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillText('E', 735, 390);
+  g.beginPath(); g.arc(moveTouch ? moveTouch.ox : 82, moveTouch ? moveTouch.oy : 365, 42, 0, Math.PI * 2); g.stroke();
+}
+
+function syncHUD() {
+  const s = core.state;
+  const hh = String(Math.floor(s.worldTimeMin / 60)).padStart(2, '0');
+  const mm = String(s.worldTimeMin % 60).padStart(2, '0');
+  document.getElementById('clock-txt').textContent = `${hh}:${mm}`;
+  document.getElementById('zone-txt').textContent = s.zone === 'STREET' ? '26th St Corridor' : SHOPS[+s.zone.split('_')[1]].name;
+  document.getElementById('cash-txt').textContent = '$' + s.player.cash;
+  document.getElementById('rep-txt').textContent = s.player.rep;
+  document.getElementById('heat-txt').textContent = s.player.heat;
+  document.getElementById('mission-txt').textContent = s.mission.label;
+}
+
+function certifyCheckpoint() {
+  const res = submitCmd('PLAYER', 'CHECKPOINT_SAVE', { at: core.state.worldTimeMin });
+  if (res.allowed) toast(`Checkpoint #${core.checkpoints.length} Certified (${res.receipt.hash.slice(0, 8)})`);
+}
+
+document.getElementById('btn-cam').onclick = toggleCamera;
+document.getElementById('btn-save').onclick = certifyCheckpoint;
+document.getElementById('btn-phoenix').onclick = () => {
+  core.state.player.cash += 50000; // simulate uncertified drift
+  const check = core.verifySpine();
+  if (!check.ok) {
+    core.quarantine(check.reason);
+    const rec = core.phoenixRecover();
+    syncHUD();
+    toast(rec.ok ? `Phoenix Caught ${check.reason} & Restored!` : `Phoenix Failed: ${rec.reason}`);
+  }
+};
+document.getElementById('btn-spine').onclick = () => {
+  const drawer = document.getElementById('audit-drawer');
+  drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+  const v = core.verifySpine();
+  document.getElementById('audit-status').innerHTML =
+    `Spine: <b class="${v.ok ? 'ok' : 'bad'}">${v.ok ? 'VERIFIED' : v.reason}</b> · Receipts: <b>${core.spine.length}</b> · Checkpoints: <b>${core.checkpoints.length}</b><br>` +
+    `${suiteResults.map(r => `<span class="ok">${r}</span>`).join('<br>')}`;
+  document.getElementById('audit-log').textContent = JSON.stringify(core.spine.slice(-6), null, 2);
+};
+
+syncHUD();
+let last = 0;
+function loop(t) {
+  update(Math.min(0.05, (t - last) / 1000));
+  last = t;
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
