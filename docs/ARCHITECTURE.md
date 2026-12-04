@@ -16,6 +16,14 @@ The first implementation uses ordinary typed C# state and explicit event contrac
 6. **Integrity boundary:** Candidate events, validation, authorization, evidence receipts, quarantine/recovery hooks.
 7. **Platform services:** Android lifecycle, storage, memory-pressure notifications, haptics, audio focus.
 
+## Stitch Brick expansion policy
+
+Whole gameplay systems attach as independently testable Stitch Bricks. Brick 1 must first stand alone as a proven playable slice: core simulation, one bounded neighborhood block, working save/load, and a repeatable restart-and-continue path. Later systems are added one whole brick at a time, never as a pile of unfinished dependencies.
+
+Every brick must satisfy seven acceptance rules: (1) whole-system boundary, (2) explicit versioned contract, (3) independent verification, (4) safe attachment, (5) safe detachment and failure isolation, (6) regression and data protection, and (7) evidence-based acceptance. A failed or unaccepted brick must not take down Brick 1, corrupt accepted saves, or silently alter another accepted brick's contract.
+
+The detailed requirements, expansion sequence, evidence record, and candidate system boundaries are defined in [Stitch Brick Expansion Protocol](STITCH_BRICK_PROTOCOL.md). This is an architecture requirement, not a claim that the protocol has already been implemented or that Brick 1 has passed its acceptance gate.
+
 ## BCT relationship
 
 The canonical BCT material describes six persistent strands: Execution, Memory, Verification, Evidence, Recovery, and Governance. Each strand state is described as payload/data, metadata/provenance, evidence, and trust state. The game maps these concerns as follows:
