@@ -1,78 +1,91 @@
 # Development Roadmap
 
-Roadmap items are planned work, not completed features. Each phase has an exit gate.
+This roadmap describes the active native Godot 4.4.1 Android track. Checked boxes mean implemented in source; they do not imply physical-device acceptance. Planned work is not completed work.
 
-## Phase 0 — Repository and domain foundation
+## Current playable foundation
 
-- [x] Establish repository and README.
-- [x] Record game design, architecture, memory, NPC, VR, and claim boundaries.
-- [ ] Add compilable C# domain library and tests.
-- [ ] Add CI build/test workflow.
-- [ ] Select Unity editor version and Android target phone.
+- [x] Native Godot 4.4.1 project and Android ARM64 export preset.
+- [x] Procedural 3D Little Village / West 26th Street block.
+- [x] Third-person player controller and touch joystick / look / interaction controls.
+- [x] VehicleBody3D prototype with wheel nodes, steering, throttle, braking, fuel, and condition state.
+- [x] Five interaction actors: Rosa, Mr. Johnson, Tony, Nia, and the payphone.
+- [x] Opening mission: payphone -> Rosa -> Mr. Johnson -> Rosa.
+- [x] Separate Marcus / Renee cash, reputation, fear, energy, inventory, and positions.
+- [x] NPC relationship dimensions: trust, loyalty, grudge, and suspicion.
+- [x] Local save envelope, hash-chained event ledger, and snapshot integrity checks.
+- [x] Local BCT-inspired transition gate with evidence checks and quarantine behavior.
+- [x] Mobile quality governor with frame-time / process-memory tiers.
+- [x] Automated Godot project and gameplay checks (latest recorded baseline: 38 checks, 0 failures).
 
-**Exit gate:** Clean command-line build, automated tests, and a reviewed data contract.
+## Gate 1 — Android build and first-phone acceptance
 
-## Phase 1 — Deterministic simulation core
+- [ ] Godot editor import and script parse pass in CI.
+- [ ] Deterministic gameplay test suite passes in CI.
+- [ ] Android ARM64 APK exports successfully.
+- [ ] APK archive, package ID, and signature are verified.
+- [ ] APK artifact is uploaded and downloadable.
+- [ ] Install and launch on the target Android phone.
+- [ ] Verify touch movement, camera look, dialogue, character switching, vehicle entry/exit, and save/reload on device.
+- [ ] Record device frame time, memory, thermal behavior, and battery drain.
 
-- [ ] Character and household state.
-- [ ] Inventory containers and capacity validation.
-- [ ] Vehicle fuel, condition, ownership, and trunk container.
-- [ ] World clock and deterministic schedule advancement.
-- [ ] NPC ABC decision function and XYZ schedule model.
-- [ ] Conversation choice resolver and relationship effects.
-- [ ] Versioned save format and atomic checkpoint strategy.
+**Exit gate:** A verified APK launches on the target phone and completes the opening mission using touch controls without a blocker.
 
-**Exit gate:** Repeatable tests prove the same inputs and tick sequence produce the same committed state.
+## Gate 2 — Complete the Little Village vertical slice
 
-## Phase 2 — Unity and seated VR shell
+- [ ] Replace placeholder capsule residents with authored character models, rigs, and animations.
+- [ ] Add full collision-tested building fronts, accessible interiors, and usable shop / gym / mechanic interactions.
+- [ ] Implement a repeatable job loop with clear requirements, time cost, payout, and failure conditions.
+- [ ] Implement real purchase / sale transactions and inventory capacity rules.
+- [ ] Implement vehicle trunk storage, fuel purchase, repair, and persistence.
+- [ ] Add a complete day / night clock and NPC routines with deterministic catch-up.
+- [ ] Add mission branching and consequences beyond the opening errand.
+- [ ] Add sound effects, ambient neighborhood audio, and original music.
+- [ ] Add accessibility settings, pause menu, settings, and tutorial onboarding.
+- [ ] Test save migration, interrupted writes, corrupted files, rollback, and duplicate rewards.
 
-- [ ] Pin Unity editor version.
-- [ ] Select and pin XR provider after device compatibility check.
-- [ ] Create Android build target and controller input adapter.
-- [ ] Implement independent body yaw and 3DoF head-look.
-- [ ] Implement recenter and comfort options.
-- [ ] Measure baseline render and memory cost in an empty scene.
+**Exit gate:** A new player can complete the slice, earn and spend money, use services, make consequential choices, save, quit, relaunch, and observe consistent world state.
 
-**Exit gate:** Stable seated headset test on the named phone for a sustained run.
+## Gate 3 — Neighborhood simulation
 
-## Phase 3 — Little Village vertical slice
+- [ ] Add traffic lanes, vehicle spawning, traffic rules, and collision avoidance.
+- [ ] Add pedestrian schedules and non-player vehicle behavior.
+- [ ] Add witness observations, evidence confidence, and regional heat as explicit gameplay abstractions.
+- [ ] Add gossip propagation and relationship changes between NPCs.
+- [ ] Add district streaming states: LOAD / HOLD / UNLOAD / DISTRIBUTE.
+- [ ] Add memory-pressure asset eviction that protects active mission and actor references.
+- [ ] Add deterministic world-event staging; prediction must not commit events.
 
-- [ ] Greybox the Arch and one street segment.
-- [ ] Add three authored NPCs using shared cognition contracts.
-- [ ] Add taqueria and gym interactions.
-- [ ] Add one vehicle and trunk inventory.
-- [ ] Add D-pad conversation and independent Reputation/Fear.
-- [ ] Add one career introduction and one branching incident.
-- [ ] Add persistence and restart recovery.
+**Exit gate:** A measured resident / traffic population runs within explicit frame-time and memory budgets on the target phone.
 
-**Exit gate:** A new player can complete the slice, quit, relaunch, and observe consistent consequences.
+## Gate 4 — City and career expansion
 
-## Phase 4 — Neighborhood simulation
+- [ ] Expand from the first block into connected Little Village districts.
+- [ ] Add authored landmarks, interiors, storefronts, parks, transit, and district boundaries.
+- [ ] Add construction / skilled trades, neighborhood business, CPD, CFD, and street-story career tracks.
+- [ ] Add branching missions with cross-career consequences.
+- [ ] Add properties, businesses, banking, debt, and explicit household accounts.
+- [ ] Add dating, family, marriage, and independent spouse simulation.
+- [ ] Add safe Marcus / Renee protagonist switching and bounded offline progression.
+- [ ] Add clothing, appearance customization, vehicle selection, and progression.
 
-- [ ] Add district schedules and gossip propagation.
-- [ ] Add witnesses, incident evidence, and regional heat.
-- [ ] Add streaming states LOAD/HOLD/UNLOAD/DISTRIBUTE.
-- [ ] Add reference-protected asset eviction and memory-pressure handling.
-- [ ] Add story prediction that stages but never commits events.
+**Exit gate:** Each career has a playable progression arc and the world retains consequences across districts and protagonist switching.
 
-**Exit gate:** NPC/world simulation scales to a measured target population without violating frame-time or memory budgets.
+## Gate 5 — Production quality and release
 
-## Phase 5 — Household and broader careers
+- [ ] Replace procedural placeholder assets with cohesive original production art.
+- [ ] Add polished animation, facial expression, cinematic camera work, voice, and sound design.
+- [ ] Profile and optimize draw calls, shaders, texture memory, CPU, GPU, and loading.
+- [ ] Measure thermal throttling and battery impact on supported Android devices.
+- [ ] Complete accessibility, privacy, security, and content reviews.
+- [ ] Verify release signing, versioning, crash reporting policy, and store assets.
+- [ ] Run regression, soak, and real-device acceptance tests.
 
-- [ ] Add dating, marriage, shared household account, and children.
-- [ ] Add spouse as independent protagonist.
-- [ ] Add safe character switching and background catch-up.
-- [ ] Expand career paths and intersecting storylines.
-- [ ] Add properties, businesses, and city expansion.
+**Exit gate:** Release claims match reproducible CI evidence and named-device acceptance results.
 
-**Exit gate:** Both household protagonists retain independent state across switching, saving, and recovery.
+## Engineering boundaries
 
-## Phase 6 — Integrity hardening and release preparation
-
-- [ ] Integrate authorized SB688/SB689 boundary where appropriate.
-- [ ] Add tamper, replay, interrupted-save, corruption, and rollback tests.
-- [ ] Run accessibility, comfort, privacy, and security reviews.
-- [ ] Profile battery, thermals, memory, and frame times on supported devices.
-- [ ] Prepare store assets, privacy disclosures, device compatibility, and release pipeline.
-
-**Exit gate:** Release claims match reproducible evidence and supported-device results.
+- Godot is the active Android implementation engine. Unreal Engine 5-level visual quality is an art / rendering target, not a claim that this project is running Unreal Engine.
+- The current BCT gate is a local BCT-inspired prototype. It is not a certified SB688/SB689 deployment, external trust anchor, or security guarantee.
+- The local SHA-256 ledger is tamper-evident within the prototype. It is not a signed external audit service.
+- The current mobile governor uses measured frame time and process memory. Thermal and battery sensing remain unimplemented until verified on device.
+- An exported APK is not proof of successful installation, stable gameplay, or acceptable performance. Those require the actual phone.
