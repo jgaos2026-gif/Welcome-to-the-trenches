@@ -15,6 +15,7 @@ This roadmap describes the active native Godot 4.4.1 Android track. Checked boxe
 - [x] Local save envelope, hash-chained event ledger, and snapshot integrity checks.
 - [x] Local BCT-inspired transition gate with evidence checks and quarantine behavior.
 - [x] Mobile quality governor with frame-time / process-memory tiers.
+- [x] Twenty discoverable Easter eggs with stable IDs, one-time rewards, save persistence, and a collection completion bonus.
 - [x] Automated Godot project and gameplay checks (latest recorded baseline: 38 checks, 0 failures).
 
 ## Gate 1 — Android build and first-phone acceptance
@@ -38,6 +39,7 @@ This roadmap describes the active native Godot 4.4.1 Android track. Checked boxe
 - [ ] Implement real purchase / sale transactions and inventory capacity rules.
 - [ ] Implement vehicle trunk storage, fuel purchase, repair, and persistence.
 - [ ] Add a complete day / night clock and NPC routines with deterministic catch-up.
+- [ ] Add the full Summer 2015 neighborhood event calendar and period-appropriate ambient media.
 - [ ] Add mission branching and consequences beyond the opening errand.
 - [ ] Add sound effects, ambient neighborhood audio, and original music.
 - [ ] Add accessibility settings, pause menu, settings, and tutorial onboarding.
