@@ -40,6 +40,10 @@ func _run_all() -> void:
 		var boot_payload: Dictionary = JSON.parse_string(str(boot_events[0].get("payload_json", "{}"))) if not boot_events.is_empty() else {}
 		_check(boot_payload.get("year", 0) == 2015, "native world boot is stamped with the canonical 2015 setting")
 		_check(absf(float(instance.get("world_minutes")) - 570.0) < 1.0, "new game begins at 09:30 local game time")
+	_check(is_equal_approx(instance.vehicle.rotation.y, -PI * 0.5), "vehicle is aligned with the east-west 26th Street roadway")
+	instance.vehicle.global_position = Vector3(42.0, 1.0, 10.0)
+	instance.call("_recover_vehicle")
+	_check(instance.vehicle.global_position.x <= 38.0 and instance.vehicle.global_position.z <= 5.0, "roadside recovery returns vehicle inside drivable road bounds")
 		var residents: Array = instance.get("npcs")
 		if not residents.is_empty():
 			var resident = residents[0]
@@ -179,10 +183,13 @@ func _test_mobile_joystick() -> void:
 	var hud = hud_script.new()
 	root.add_child(hud)
 	await process_frame
-	hud._update_stick(Vector2(140, 85))
+	hud._update_stick(Vector2(147, 85))
 	_check(hud.move_vector.x > 0.99 and absf(hud.move_vector.y) < 0.01, "touch joystick maps local control coordinates to full right input")
-	hud._update_stick(Vector2(85, 30))
+	hud._update_stick(Vector2(85, 23))
 	_check(hud.move_vector.y < -0.99 and absf(hud.move_vector.x) < 0.01, "touch joystick maps local control coordinates to full forward input")
+	hud._update_stick(Vector2(90, 85))
+	_check(hud.move_vector == Vector2.ZERO, "touch joystick applies a center deadzone to stop control drift")
+	_check(hud.recover_button != null, "roadside recovery control is available on touch HUD")
 	hud.queue_free()
 	await process_frame
 
