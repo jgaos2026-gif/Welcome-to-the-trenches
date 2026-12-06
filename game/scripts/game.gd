@@ -338,7 +338,7 @@ func _update_hud() -> void:
 	hud.set_status(active_character, money[active_character], reputation[active_character], fear[active_character], energy[active_character])
 	var hour := int(world_minutes / 60.0) % 24
 	var minute := int(world_minutes) % 60
-	var secret_count := egg_manager.get_discovered_ids().size()
+	var secret_count: int = egg_manager.get_discovered_ids().size()
 	hud.set_mission("%s  |  DAY %d %02d:%02d  |  SECRETS %d/20" % [MISSION_TEXT[mission_step], day_count, hour, minute, secret_count])
 	if is_instance_valid(vehicle):
 		hud.interact_button.text = "EXIT" if driving else ("COLLECT" if nearby != null and nearby.has_meta("easter_egg_id") else "INTERACT")
