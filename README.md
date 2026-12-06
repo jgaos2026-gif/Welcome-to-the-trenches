@@ -1,7 +1,7 @@
-# Welcome to the Trenches: Chicago 1998
+# Welcome to the Trenches: Chicago Summer 2015
 
 **A JGA Enterprises game project**  
-A seated, phone-powered VR open-world life simulator set in a stylized, research-informed 1998 Chicago.
+A seated, phone-powered VR open-world life simulator set in a stylized Chicago in Summer 2015.
 
 > **Project status:** The repository preserves the original browser prototype and C# domain foundation, and now contains a separate native Godot 4.4.1 3D Android implementation under [game/](game/README.md). The native Android export pipeline is being validated; no physical-device acceptance is claimed yet. See [Native Godot Edition](game/README.md) for the current playable slice, build pipeline, and limitations.
 
@@ -38,7 +38,7 @@ The ambition is a deep, reactive open-world experience. Competing with a large c
 
 A separate Godot 4.4.1 project now lives in `game/`. It is an Android-first 3D vertical slice, not a Unity/XR build and not a claim of console-scale completion. It currently contains a procedural Little Village block, third-person collision, a drivable sedan, four NPCs plus the payphone, the opening neighborhood mission, touch/controller input, local save integrity checks, and an adaptive frame-time/process-memory quality governor. Thermal and battery telemetry remain unavailable until a tested Android platform bridge exists.
 
-The browser prototype and C# domain code remain preserved. The native track follows the current design documents' 1998 setting; the older browser prototype's 2015 clock is recorded as a timeline discrepancy.
+The browser prototype and C# domain code remain preserved. The native track now uses the canonical Summer 2015 setting across the design documents and runtime.
 
 ## Technical direction
 
