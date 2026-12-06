@@ -15,6 +15,7 @@ func _run_all() -> void:
 	_test_relationship_bounds()
 	_test_mobile_governor()
 	_test_easter_egg_manager()
+	_test_game_menu()
 	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
@@ -64,7 +65,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _test_scripts_load() -> void:
-	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd", "res://scripts/bct_gate.gd", "res://scripts/easter_egg_manager.gd"]:
+	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd", "res://scripts/bct_gate.gd", "res://scripts/easter_egg_manager.gd", "res://scripts/game_menu.gd"]:
 		_check(load(path) != null, "script loads: " + path)
 
 func _test_integrity_chain() -> void:
@@ -171,6 +172,25 @@ func _test_easter_egg_manager() -> void:
 	_check(restored.get_discovered_ids().size() == 1 and not restored.get_child(0).visible, "Easter egg discovery survives snapshot restoration")
 	manager.queue_free()
 	restored.queue_free()
+
+func _test_game_menu() -> void:
+	var menu_script = load("res://scripts/game_menu.gd")
+	_check(menu_script != null, "district map and inventory menu script loads")
+	if menu_script == null:
+		return
+	var menu = menu_script.new()
+	root.add_child(menu)
+	await process_frame
+	menu.update_world(Vector3(0, 0, 2.5), [{"name":"Taqueria Rosa", "position":Vector3(8, 0, -10.8)}])
+	menu.update_inventory([{"id":"water", "name":"Water", "quantity":2}])
+	menu.show_map()
+	_check(menu.panel.visible and menu.active_view == "MAP", "map opens with live player and landmark state")
+	menu.show_inventory()
+	_check(menu.panel.visible and menu.active_view == "BAG" and menu.body_label.text.contains("Water"), "inventory renders saved item quantities")
+	menu.hide_panel()
+	_check(not menu.panel.visible, "map and inventory overlay closes cleanly")
+	menu.queue_free()
+	await process_frame
 
 func _test_relationship_bounds() -> void:
 	var npc = load("res://scripts/npc_agent.gd").new()
