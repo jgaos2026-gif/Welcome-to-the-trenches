@@ -8,7 +8,7 @@ This register prevents design intent, source-document claims, local tests, and s
 |---|---|---|---|
 | TC-001 | GitHub repository exists under jgaos2026-gif | VERIFIED | Repository metadata and initial commits |
 | TC-002 | Project README and architecture scaffold are present | VERIFIED | Files committed to main; contents require ongoing review |
-| TC-003 | The project has a playable Unity build | NOT IMPLEMENTED | No Unity scene, editor version, or build artifact yet |
+| TC-003 | The project has a playable native Android game | PROTOTYPE | Godot 4.4.1 3D vertical slice and CI APK export exist; phone installation and runtime acceptance remain open |
 | TC-004 | Seated 3DoF VR works on Android | UNVERIFIED | Requires selected phone, XR provider, and device test |
 | TC-005 | AVA-Lite NPC cognition runs deterministically | PROTOTYPE TARGET | Pure domain implementation and repeatable tests required |
 | TC-006 | HOT/WARM/COLD/Vault memory survives restart | NOT IMPLEMENTED | Durable store, checkpoint, migration, and recovery tests required |
@@ -16,6 +16,10 @@ This register prevents design intent, source-document claims, local tests, and s
 | TC-008 | BCT braid-specific mathematical advantage is demonstrated | NOT CERTIFIED | Requires the falsifiable matched-control research program |
 | TC-009 | 60–72+ FPS is achieved on target phone | UNVERIFIED | Sustained device profiling required |
 | TC-010 | Game competes feature-for-feature with GTA VI | ASPIRATIONAL | Not a measurable current capability claim |
+| TC-011 | Native game timeline is Chicago Summer 2015 | PROTOTYPE | Runtime boot event, intro text, project metadata and design docs aligned; current CI test must pass |
+| TC-012 | Twenty Easter eggs can be found once and restored from save state | PROTOTYPE | Manager, stable IDs, one-time reward and save integration added; current deterministic tests pending |
+| TC-013 | A persistent 24-hour clock drives day/night lighting | PROTOTYPE | Clock, day counter and dynamic sun/sky/ambient/fog added; current deterministic tests pending |
+| TC-014 | Current upgraded source exports a verified Android APK | UNVERIFIED | Await current commit's Godot import, test, export, signature and artifact result |
 
 ## Evidence rules
 
@@ -48,7 +52,7 @@ The game may use deterministic event ordering, provenance, typed trust states, a
 ## Performance evidence template
 
 For every target-device run, record:
-- Phone model, chipset, RAM, Android version, Unity version, XR package version.
+- Phone model, chipset, RAM, Android version, Godot version, renderer and export configuration.
 - Build configuration and graphics API.
 - Scene, NPC count, active physics count, texture and mesh residency.
 - Average, 95th, and 99th percentile frame time.
