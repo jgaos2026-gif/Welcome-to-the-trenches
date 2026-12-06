@@ -2,6 +2,7 @@ extends CanvasLayer
 class_name TrenchesHUD
 
 signal move_changed(value: Vector2)
+signal look_dragged(delta: Vector2)
 signal interact_pressed
 signal switch_pressed
 signal pause_pressed
@@ -20,6 +21,8 @@ var dialogue_label: Label
 var choice_box: HBoxContainer
 var dialog_callback: Callable
 var stick_control: Control
+var look_area: Control
+var look_touch := -1
 var save_button: Button
 
 func _ready() -> void:
@@ -32,6 +35,15 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root)
+	look_area = Control.new()
+	look_area.name = "LookArea"
+	look_area.anchor_left = 0.5
+	look_area.anchor_right = 1.0
+	look_area.anchor_top = 0.0
+	look_area.anchor_bottom = 1.0
+	look_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	look_area.gui_input.connect(_on_look_input)
+	root.add_child(look_area)
 	status_label = Label.new()
 	status_label.position = Vector2(22, 18)
 	status_label.add_theme_font_size_override("font_size", 18)
@@ -109,6 +121,17 @@ func _draw_stick(stick: Control) -> void:
 	stick.draw_arc(Vector2(85, 85), 70, 0, TAU, 48, Color(0.85, 0.70, 0.43, 0.8), 3)
 	var knob := Vector2(85, 85) + move_vector * 48
 	stick.draw_circle(knob, 26, Color(0.82, 0.63, 0.30, 0.85))
+
+func _on_look_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			look_touch = event.index
+		elif event.index == look_touch:
+			look_touch = -1
+	elif event is InputEventScreenDrag and event.index == look_touch:
+		look_dragged.emit(event.relative)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		look_dragged.emit(event.relative)
 
 func _on_stick_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
