@@ -104,7 +104,12 @@ func load_state() -> Dictionary:
 		ledger.clear()
 		last_hash = "GENESIS"
 		return {"integrity_error": true}
-	var restored_state: Dictionary = parsed.get("state", {})
+	var raw_state = parsed.get("state", {})
+	if typeof(raw_state) != TYPE_DICTIONARY:
+		ledger.clear()
+		last_hash = "GENESIS"
+		return {"integrity_error": true}
+	var restored_state: Dictionary = raw_state
 	var actual_state_hash := _hash_text(JSON.stringify(restored_state, "", true, true))
 	var expected_state_hash := str(parsed.get("state_hash", ""))
 	var ledger_state_hash := ""
