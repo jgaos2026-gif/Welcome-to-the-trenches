@@ -19,6 +19,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Verify toolchain
         run: |
           godot --version
@@ -40,9 +43,10 @@ jobs:
           cp -a /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
           JAVA_BIN="$(readlink -f "$(command -v java)")"
           JAVA_HOME_DETECTED="$(dirname "$(dirname "$JAVA_BIN")")"
-          ANDROID_HOME_DETECTED="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/root/android-sdk}}"
+          ANDROID_HOME_DETECTED="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
+          sdkmanager --sdk_root="$ANDROID_HOME_DETECTED" "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
           config_version = 5
@@ -61,6 +65,10 @@ jobs:
         run: godot --headless --path game --script res://tests/run_tests.gd
 
       - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /github/home/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p game/build
           godot --headless --path game --export-debug "Android" game/build/WelcomeToTheTrenches.apk
