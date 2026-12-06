@@ -281,3 +281,76 @@ Do not combine these statuses. A successful CI build does not prove physical-dev
 6. Add NPC witness memory only after persistence and replay tests exist.
 7. Measure memory and frame budgets on actual devices.
 8. Keep VR, server authority, cryptographic ledger, and BCT/TES research behind separate acceptance gates.
+
+
+## 16. Five-dollar VR: phone-as-display, not a remote-rendering miracle
+
+A low-cost Cardboard-style viewer is a passive optical holder. The phone supplies the display, sensors, rendering, and most compute. The lenses separate the left/right images; they do not create 3D detail or reduce rendering cost.
+
+The viable first experiment is local split-screen stereoscopic rendering of a compact, low-poly scene:
+
+- Render a left-eye and right-eye camera with a calibrated interpupillary offset.
+- Use the phone gyroscope for 3DoF orientation tracking (yaw, pitch, roll).
+- Recenter orientation and provide a comfort / vignette option.
+- Support gaze selection first; add Bluetooth gamepad input after mapping and reconnect tests.
+- Reuse the same simulation state and map data as the 2D game, but use a dedicated 3D presentation adapter.
+- Keep view distance, draw calls, shadows, particles, and NPC counts within a measured mobile budget.
+
+The phone is not merely a passive screen. It must render both eye views and run the input / presentation loop. A remote server may optionally provide non-authoritative content or simulation proposals, but network latency and availability must not be required for basic movement or comfort-critical head tracking.
+
+Important limitation: 3DoF tracks head rotation, not physical position. The player cannot lean or walk through the virtual world with true positional tracking. A $5 viewer does not guarantee a universal fit, lens alignment, safe comfort, or compatible phone sensors. Test named viewer/phone combinations before claiming support.
+
+VR acceptance gates:
+1. Confirm gyroscope availability and stable sensor sampling on each target phone.
+2. Measure sustained frame time for both eye views on named hardware.
+3. Verify correct eye order, lens alignment, distortion profile, and recenter behavior.
+4. Test pause/resume, incoming calls, thermal throttling, and controller disconnects.
+5. Provide a seated mode, comfort settings, and a clear stop instruction if the user feels discomfort.
+6. Publish a compatibility list. Do not claim generic Cardboard/WebXR support from a single device test.
+
+This is a later prototype track. It must not delay or destabilize the Android 2D build.
+
+## 17. Combat feedback: BELOW_MINIMUM_EFFECT
+
+The proposed BELOW_MINIMUM_EFFECT mechanic is a combat-resolution and feedback rule, not an implementation currently present in the playable slice.
+
+A combat event must distinguish at least these outcomes:
+
+- MISS: no valid contact was registered.
+- CONTACT_BELOW_MINIMUM_EFFECT: contact was registered, but the calculated effect did not meet the configured threshold. Example feedback: “The round struck the armor, but did not penetrate.”
+- EFFECT_APPLIED: contact and effect resolution passed the configured threshold.
+- BLOCKED_OR_INVALID: the event failed validation or was rejected before gameplay resolution; it must not be described as a hit.
+
+The resolver should record the relevant event inputs (attack identifier, target identifier, simulation tick, hit location / armor zone if modeled, effect score, threshold version, and outcome) in a bounded event record. Player-facing text must be generated from the resolved outcome, not from the initial hit animation.
+
+Thresholds are game-balance parameters, not real-world ballistic claims. They must be authored for fictional gameplay, versioned, and covered by tests for boundary values:
+
+- effect below threshold => CONTACT_BELOW_MINIMUM_EFFECT
+- effect equal to threshold => documented inclusive/exclusive rule, tested
+- effect above threshold => EFFECT_APPLIED
+- no contact => MISS
+- malformed or stale event => rejected with no partial state change
+
+Do not introduce this system as active combat until a combat feature is actually implemented and its acceptance tests pass. The current playable slice does not yet establish weapon, armor, or combat-resolution support.
+
+## 18. Revised implementation status for the newly proposed systems
+
+| Capability | Status |
+|---|---|
+| Passive low-cost VR viewer concept | DESIGNED |
+| Phone-rendered stereoscopic two-eye presentation | NOT IMPLEMENTED |
+| Gyroscope 3DoF tracking and recenter | NOT IMPLEMENTED |
+| Bluetooth gamepad VR input | NOT IMPLEMENTED |
+| Shared simulation data feeding 2D and VR adapters | TARGET ARCHITECTURE; simulation extraction not complete |
+| BELOW_MINIMUM_EFFECT combat outcome model | DESIGNED |
+| Weapon / armor effect resolver | NOT IMPLEMENTED |
+| Combat feedback driven by resolved outcome | NOT IMPLEMENTED |
+| $5 headset compatibility and sustained performance | NOT DEVICE-VERIFIED |
+
+## 19. Investor / reviewer wording that is supportable today
+
+Supportable: “Trench City is a Godot-based Android game prototype set in Chicago in 2015. Its current foundation includes a neighborhood-scale playable slice, an in-game clock, day/night presentation, and collectible Easter eggs. JGA is designing a verification-first simulation architecture intended to support persistent consequences and future presentation modes, including an experimental low-cost mobile VR adapter.”
+
+Not supportable yet: “The game is already powered by a completed BCT Sovereign Engine,” “the security backend is operational,” “the client is unhackable,” “the ledger is cryptographically immutable,” “the AI director learns and controls the world,” “the $5 headset runs a verified VR build,” or “60 FPS is guaranteed on Snapdragon 7 devices.”
+
+The design is ambitious. The commercial advantage will come from proving a small, dense, reliable slice first, then expanding the claims only as the evidence grows.
