@@ -128,6 +128,6 @@ The repository preserves the original browser-playable 2D prototype and C# simul
 
 ## Ownership and credits
 
-Project: **Welcome to the Trenches: Chicago 1998**  
+Project: **Welcome to the Trenches: Chicago Summer 2015**  
 Developer: **JGA Enterprises (Jay's Graphic Arts)**  
 Repository owner: **jgaos2026-gif**
