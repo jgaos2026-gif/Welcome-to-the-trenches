@@ -29,6 +29,8 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          apt-get update
+          apt-get install -y curl
           GODOT_VERSION="4.4.1"
           TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$TEMPLATE_DIR" "$HOME/.android"
