@@ -4,6 +4,7 @@ var failures := 0
 var checks := 0
 
 func _initialize() -> void:
+	_test_scripts_load()
 	_test_integrity_chain()
 	_test_integrity_tamper()
 	_test_mission_sequence_contract()
@@ -18,6 +19,11 @@ func _check(condition: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 	else:
 		print("PASS: " + label)
+
+
+func _test_scripts_load() -> void:
+	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd"]:
+		_check(load(path) != null, "script loads: " + path)
 
 func _test_integrity_chain() -> void:
 	var integrity = load("res://scripts/save_integrity.gd").new()
@@ -54,3 +60,4 @@ func _test_relationship_bounds() -> void:
 	npc.suspicion = 95
 	npc.react_to_choice("aggressive")
 	_check(npc.suspicion == 100.0, "NPC suspicion clamps at 100")
+	npc.free()
