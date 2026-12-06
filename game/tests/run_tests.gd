@@ -111,6 +111,12 @@ func _test_bct_gate() -> void:
 	_check(no_owner.get("trust_state") == "QUARANTINED", "T4 transition requires human-owner authority")
 	var owner_approved: Dictionary = gate.assess_transition("HIGH_RISK", "EXECUTION", "GOVERNANCE", 4, ["evidence"], ["HUMAN_OWNER"], pre_hash, post_hash, "Marcus")
 	_check(gate.verify_local_record(owner_approved), "T4 transition passes only with human-owner authority")
+	var saved_clock := gate.logical_clock
+	var saved_head := gate.previous_record_hash
+	var restored_gate = load("res://scripts/bct_gate.gd").new()
+	restored_gate.restore_checkpoint(saved_clock, saved_head)
+	var next_record: Dictionary = restored_gate.assess_transition("NEXT", "EXECUTION", "MEMORY", 2, ["evidence"], ["PLAYER_SESSION"], pre_hash, post_hash, "Renee")
+	_check(next_record.get("logical_clock") == saved_clock + 1 and next_record.get("causal_parents", [])[0] == saved_head, "BCT logical clock and causal head survive checkpoint restoration")
 
 func _test_mobile_governor() -> void:
 	var governor = load("res://scripts/mobile_governor.gd")
