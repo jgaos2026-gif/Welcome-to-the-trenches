@@ -27,6 +27,33 @@ func configure(data: Dictionary, player: Node3D) -> void:
 	_build_visual()
 
 func _build_visual() -> void:
+	if npc_id == "payphone":
+		var housing := MeshInstance3D.new()
+		var phone_mesh := BoxMesh.new()
+		phone_mesh.size = Vector3(0.42, 1.45, 0.32)
+		housing.mesh = phone_mesh
+		housing.position.y = 0.95
+		var phone_mat := StandardMaterial3D.new()
+		phone_mat.albedo_color = Color(0.72, 0.62, 0.38)
+		phone_mat.metallic = 0.45
+		housing.material_override = phone_mat
+		add_child(housing)
+		var screen := MeshInstance3D.new()
+		var screen_mesh := BoxMesh.new()
+		screen_mesh.size = Vector3(0.25, 0.36, 0.025)
+		screen.mesh = screen_mesh
+		screen.position = Vector3(0, 1.18, -0.18)
+		var screen_mat := StandardMaterial3D.new()
+		screen_mat.albedo_color = Color(0.08, 0.16, 0.16)
+		screen.material_override = screen_mat
+		add_child(screen)
+		var label_phone := Label3D.new()
+		label_phone.text = "CALL"
+		label_phone.position.y = 1.9
+		label_phone.font_size = 30
+		label_phone.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(label_phone)
+		return
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.34
 	capsule.height = 1.65
