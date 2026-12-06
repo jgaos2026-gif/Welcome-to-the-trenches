@@ -69,6 +69,7 @@ func _ready() -> void:
 		npcs.append(npc)
 	vehicle = VehicleScript.new()
 	vehicle.position = world.vehicle_spawn
+	vehicle.rotation.y = -PI * 0.5
 	world.add_child(vehicle)
 	hud = HUDScript.new()
 	add_child(hud)
@@ -79,6 +80,7 @@ func _ready() -> void:
 	hud.interact_pressed.connect(_interact)
 	hud.switch_pressed.connect(_switch_character)
 	hud.pause_pressed.connect(_save_game)
+	hud.recover_pressed.connect(_recover_vehicle)
 	governor = GovernorScript.new()
 	governor.name = "MobilePerformanceGovernor"
 	governor.quality_changed.connect(_on_quality_changed)
@@ -104,11 +106,26 @@ func _process(delta: float) -> void:
 	if driving and is_instance_valid(vehicle):
 		var throttle := -drive_input.y
 		var steering := drive_input.x
+		var braking := Input.is_key_pressed(KEY_SPACE)
 		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): throttle = 1.0
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): throttle = -0.7
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): steering = -1.0
 		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): steering = 1.0
-		vehicle.drive(throttle, steering, Input.is_key_pressed(KEY_SPACE))
+		var pads := Input.get_connected_joypads()
+		if not pads.is_empty():
+			var pad := pads[0]
+			var pad_steer := Input.get_joy_axis(pad, JOY_AXIS_LEFT_X)
+			var trigger_forward := maxf(0.0, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
+			var trigger_reverse := maxf(0.0, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
+			if absf(pad_steer) > 0.14: steering = pad_steer
+			if trigger_forward > 0.08: throttle = trigger_forward
+			elif trigger_reverse > 0.08: throttle = -trigger_reverse * 0.7
+			braking = braking or Input.is_joy_button_pressed(pad, JOY_BUTTON_B)
+			var camera_x := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X)
+			var camera_y := Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
+			if absf(camera_x) > 0.14: player.camera.rotation.y -= camera_x * delta * 2.0
+			if absf(camera_y) > 0.14: player.camera.rotation.x = clamp(player.camera.rotation.x - camera_y * delta * 1.3, -0.65, 0.2)
+		vehicle.drive(throttle, steering, braking)
 	else:
 		vehicle.drive(0.0, 0.0, true)
 	if Input.is_action_just_pressed("ui_cancel"):
@@ -316,6 +333,20 @@ func _enter_vehicle() -> void:
 	integrity.record("VEHICLE_ENTER", {"vehicle":vehicle.display_name})
 	_show_toast("Driving. WASD / arrows or touch stick. INTERACT to exit.")
 
+func _recover_vehicle() -> void:
+	if not is_instance_valid(vehicle):
+		return
+	vehicle.global_position = Vector3(clampf(vehicle.global_position.x, -38.0, 38.0), 0.65, clampf(vehicle.global_position.z, -5.0, 5.0))
+	vehicle.rotation = Vector3(0.0, -PI * 0.5, 0.0)
+	vehicle.linear_velocity = Vector3.ZERO
+	vehicle.angular_velocity = Vector3.ZERO
+	vehicle.engine_force = 0.0
+	vehicle.brake = 12.0
+	vehicle.sleeping = false
+	integrity.record("VEHICLE_RECOVERED", {"position":[vehicle.position.x, vehicle.position.y, vehicle.position.z]})
+	_show_toast("Vehicle recovered to West 26th Street.")
+	_save_game()
+
 func _exit_vehicle() -> void:
 	driving = false
 	player.exit_vehicle()
@@ -413,6 +444,7 @@ func _load_game() -> void:
 	character_positions[active_character] = pp
 	var vp: Array = state.get("vehicle_position", [5.0, 0.15, 4.0])
 	vehicle.position = Vector3(vp[0], vp[1], vp[2])
+	vehicle.rotation.y = -PI * 0.5
 	vehicle.fuel_percent = clampf(float(state.get("vehicle_fuel", 82.0)), 0.0, 100.0)
 	vehicle.engine_condition = clampf(float(state.get("vehicle_engine_condition", 94.0)), 0.0, 100.0)
 	vehicle.body_condition = clampf(float(state.get("vehicle_body_condition", 100.0)), 0.0, 100.0)
