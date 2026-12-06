@@ -3,6 +3,9 @@ class_name TrenchesWorld
 
 var npc_spawns: Array[Dictionary] = []
 var vehicle_spawn := Vector3(5.0, 0.15, 4.0)
+var sun_light: DirectionalLight3D
+var sky_material: ProceduralSkyMaterial
+var environment_resource: Environment
 
 func _ready() -> void:
 	_build_environment()
@@ -41,13 +44,14 @@ func _build_environment() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.10, 0.20, 0.30)
-	sky_mat.sky_horizon_color = Color(0.92, 0.53, 0.30)
-	sky_mat.ground_bottom_color = Color(0.10, 0.12, 0.12)
-	sky_mat.ground_horizon_color = Color(0.45, 0.35, 0.28)
-	sky.sky_material = sky_mat
+	sky_material = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.10, 0.20, 0.30)
+	sky_material.sky_horizon_color = Color(0.92, 0.53, 0.30)
+	sky_material.ground_bottom_color = Color(0.10, 0.12, 0.12)
+	sky_material.ground_horizon_color = Color(0.45, 0.35, 0.28)
+	sky.sky_material = sky_material
 	e.sky = sky
+	environment_resource = e
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -57,12 +61,25 @@ func _build_environment() -> void:
 	e.fog_density = 0.0025
 	env.environment = e
 	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-34, -28, 0)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 48.0
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-34, -28, 0)
+	sun_light.light_energy = 1.15
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 48.0
+	add_child(sun_light)
+
+func set_time_of_day(hour: float) -> void:
+	var normalized_hour := fposmod(hour, 24.0)
+	var daylight := clampf(sin((normalized_hour - 6.0) / 12.0 * PI), 0.0, 1.0)
+	var dawn_dusk := 1.0 - absf(normalized_hour - 12.0) / 12.0
+	sun_light.light_energy = 0.08 + daylight * 1.12
+	sun_light.light_color = Color(0.30, 0.38, 0.62).lerp(Color(1.0, 0.86, 0.70), daylight)
+	var sun_phase := clampf((normalized_hour - 6.0) / 12.0, 0.0, 1.0)
+	sun_light.rotation_degrees.x = lerpf(18.0, -58.0, sun_phase)
+	sky_material.sky_top_color = Color(0.012, 0.022, 0.075).lerp(Color(0.10, 0.20, 0.30), daylight)
+	sky_material.sky_horizon_color = Color(0.07, 0.08, 0.16).lerp(Color(0.92, 0.53, 0.30), clampf(daylight + dawn_dusk * 0.15, 0.0, 1.0))
+	environment_resource.ambient_light_energy = 0.16 + daylight * 0.39
+	environment_resource.fog_light_color = Color(0.10, 0.12, 0.22).lerp(Color(0.78, 0.57, 0.43), daylight)
 
 func _build_neighborhood() -> void:
 	var asphalt := _mat(Color(0.105, 0.12, 0.12), 0.96)
