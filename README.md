@@ -124,7 +124,7 @@ The first slice is deliberately small:
 
 ## Current status
 
-The repository now contains a browser-playable, top-down Little Village prototype with Marcus/Renee switching, touch and keyboard controls, neighborhood interactions, an introductory errand, and local autosave. It remains a small 2D vertical-slice prototype. Android device validation, Unity integration, XR/VR, autonomous NPC simulation, vehicles, and production persistence are not complete. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md), [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md), and [Roadmap](docs/ROADMAP.md).
+The repository preserves the original browser-playable 2D prototype and C# simulation foundation, and now includes a separate native Godot 4.4.1 3D Android vertical slice under game/. The native slice has a procedural Little Village block, player collision, a drivable sedan, authored NPC interactions, a mission path, touch/controller input, save integrity checks, and a measured frame-time/process-memory quality governor. Full open-city simulation, autonomous NPC schedules, interiors, combat, careers, production assets, thermal/battery telemetry, and device acceptance remain incomplete. See [Native Godot Edition](game/README.md), [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md), [Validation and Claims](docs/VALIDATION_AND_CLAIMS.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Ownership and credits
 
