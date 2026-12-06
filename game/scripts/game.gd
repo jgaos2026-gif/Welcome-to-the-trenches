@@ -145,14 +145,14 @@ func _talk_to(npc: Node3D) -> void:
 func _resolve_dialogue(npc: Node3D, choice: String) -> void:
 	var payload := {"character":active_character,"npc":npc.npc_id,"choice":choice,"mission_step":mission_step}
 	# OBSERVED -> VERIFY -> VALIDATE -> CERTIFY -> COMMIT. This local gate is a prototype, not an SB688 certification.
-	var candidate_ok := npc != null and choice in ["kind", "neutral", "aggressive"] and money[active_character] >= 0.0
+	var candidate_ok: bool = npc != null and choice in ["kind", "neutral", "aggressive"] and money[active_character] >= 0.0
 	if not candidate_ok:
 		integrity.record("EVENT_QUARANTINED", payload)
 		_show_toast("Choice held: validation failed.")
 		return
 	var npc_before := {"trust":npc.trust,"grudge":npc.grudge,"loyalty":npc.loyalty,"suspicion":npc.suspicion}
 	if npc.npc_id != "payphone": npc.react_to_choice(choice)
-	var entry := integrity.record("NPC_CHOICE_COMMITTED", payload)
+	var entry: Dictionary = integrity.record("NPC_CHOICE_COMMITTED", payload)
 	if not integrity.verify_chain():
 		npc.trust = npc_before["trust"]
 		npc.grudge = npc_before["grudge"]
