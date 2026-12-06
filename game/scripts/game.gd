@@ -58,6 +58,7 @@ func _ready() -> void:
 	hud = HUDScript.new()
 	add_child(hud)
 	hud.move_changed.connect(_on_move)
+	hud.look_dragged.connect(_on_look_dragged)
 	hud.interact_pressed.connect(_interact)
 	hud.switch_pressed.connect(_switch_character)
 	hud.pause_pressed.connect(_save_game)
@@ -90,6 +91,13 @@ func _physics_process(_delta: float) -> void:
 	if not driving:
 		player.set_controls(hud.move_vector)
 	_update_hud()
+
+func _on_look_dragged(delta_pixels: Vector2) -> void:
+	if driving:
+		player.camera.rotation.y -= delta_pixels.x * 0.004
+		player.camera.rotation.x = clamp(player.camera.rotation.x - delta_pixels.y * 0.003, -0.65, 0.25)
+	else:
+		player.apply_look(delta_pixels)
 
 func _on_move(value: Vector2) -> void:
 	if driving:
