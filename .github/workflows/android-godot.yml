@@ -1,0 +1,53 @@
+name: Godot Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "game/**"
+      - ".github/workflows/android-godot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-export:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify toolchain
+        run: |
+          godot --version
+          test -d game
+          mkdir -p artifacts
+
+      - name: Import and parse project
+        run: godot --headless --editor --path game --quit
+
+      - name: Run deterministic project checks
+        run: godot --headless --path game --script res://tests/run_tests.gd
+
+      - name: Export Android APK
+        run: |
+          mkdir -p game/build
+          godot --headless --path game --export-release "Android" game/build/WelcomeToTheTrenches.apk
+
+      - name: Verify APK package
+        run: |
+          test -s game/build/WelcomeToTheTrenches.apk
+          file game/build/WelcomeToTheTrenches.apk
+          unzip -t game/build/WelcomeToTheTrenches.apk
+          sha256sum game/build/WelcomeToTheTrenches.apk > artifacts/SHA256SUMS.txt
+          cp game/build/WelcomeToTheTrenches.apk artifacts/
+
+      - name: Upload verified build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: WelcomeToTheTrenches-Android-APK
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
