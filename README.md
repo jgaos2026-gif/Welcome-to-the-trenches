@@ -3,7 +3,7 @@
 **A JGA Enterprises game project**  
 A seated, phone-powered VR open-world life simulator set in a stylized, research-informed 1998 Chicago.
 
-> **Project status:** A first browser-playable 2D neighborhood prototype now exists at [index.html](index.html). It is not a finished game, Unity project, Android APK, or verified VR build. See [Playable Prototype](docs/PLAYABLE_PROTOTYPE.md) for controls, implemented scope, limitations, and acceptance tests.
+> **Project status:** The repository preserves the original browser prototype and C# domain foundation, and now contains a separate native Godot 4.4.1 3D Android implementation under [game/](game/README.md). The native Android export pipeline is being validated; no physical-device acceptance is claimed yet. See [Native Godot Edition](game/README.md) for the current playable slice, build pipeline, and limitations.
 
 ## Vision
 
@@ -34,9 +34,15 @@ The ambition is a deep, reactive open-world experience. Competing with a large c
 - HOT/WARM/COLD/Vault memory tiers and priority-based world streaming.
 - Two-protagonist household framework, with independent character state and schedules.
 
+## Native Android game track
+
+A separate Godot 4.4.1 project now lives in `game/`. It is an Android-first 3D vertical slice, not a Unity/XR build and not a claim of console-scale completion. It currently contains a procedural Little Village block, third-person collision, a drivable sedan, four NPCs plus the payphone, the opening neighborhood mission, touch/controller input, local save integrity checks, and an adaptive frame-time/process-memory quality governor. Thermal and battery telemetry remain unavailable until a tested Android platform bridge exists.
+
+The browser prototype and C# domain code remain preserved. The native track follows the current design documents' 1998 setting; the older browser prototype's 2015 clock is recorded as a timeline discrepancy.
+
 ## Technical direction
 
-The initial implementation is **engine-independent C# domain code plus a Unity integration layer**. Unity version, XR provider, Android minimum version, and target phone are intentionally not locked until the project owner selects and tests them.
+The original domain foundation is engine-independent C# intended for a future adapter layer. The current native mobile implementation is a separate Godot 4.4.1 GDScript project. It does not yet provide a Unity integration layer or an XR/VR build.
 
 BCT is used as a verification-first architecture direction: execution, memory, verification, evidence, recovery, and governance are treated as related state concerns. The project does not claim that braid mathematics automatically proves software correctness or gives classical software quantum protection.
 
