@@ -20,7 +20,9 @@ The repository README and docs/GAME_DESIGN.md, docs/ARCHITECTURE.md, docs/NPC_CO
 - Introductory payphone → Rosa → Mr. Johnson → Rosa story path with a bounded reward.
 - Marcus/Renee character switching, independent money/reputation/fear/energy values.
 - Touch joystick, interaction, switch, and save controls; keyboard and gamepad fallback.
-- Local save envelope and SHA-256 chained event ledger with tamper detection.
+- Local save envelope and SHA-256 chained event ledger with canonical payloads, snapshot commitments, tamper detection, and interrupted-save recovery.
+- BCT-inspired six-strand registry (Execution, Memory, Verification, Evidence, Recovery, Governance), T0–T4 risk tiers, logical clock/causal ancestry, evidence-bearing state transitions, and quarantine on missing evidence or required authority.
+- Local transition state is PROPOSED → LOCAL_VERIFIED or QUARANTINED. The gate deliberately labels ordinary handoffs STAGE_TRANSITION and the braid generator UNMAPPED rather than pretending a mathematical Artin crossing has been proven.
 - Mobile GL Compatibility renderer, fog, sky, directional light and bounded shadow distance.
 - Adaptive mobile quality governor using measured frame time and process-memory pressure, with HIGH / BALANCED / PERFORMANCE tiers and hysteresis. Thermal and battery telemetry are explicitly UNAVAILABLE in this pure-GDScript build; they are not simulated or claimed.
 
@@ -54,7 +56,7 @@ Android export is automated by .github/workflows/android-godot.yml. The workflow
 - No full open city, streaming district graph, interiors, traffic simulation, pedestrians at scale, or autonomous daily schedules.
 - No combat, weapons, police/EMS career gameplay, jail system, multiplayer, or full career branches in this native slice.
 - No production asset pipeline, professional animation, lip sync, or cinematic cutscenes.
-- No production SB688 integration, independent verifier, external anchor, digital signature, or certified BCT deployment. The local event chain is a prototype integrity aid only.
+- No production SB688/SB689 integration, independent verifier, external anchor, TES normal-form computation, mathematical braid-generator mapping, digital signature, or certified BCT deployment. The local gate is a BCT-informed game policy prototype, not proof of BCT, and LOCAL_VERIFIED is not a formal certification.
 - No physical Android installation, target-device performance, thermal, battery, controller, accessibility, or long-session test has yet been recorded. The governor currently reacts to frame-time and process-memory measurements only.
 
 A green export is not a release certification. APK installation and runtime acceptance must still be completed on the actual Android phone.
