@@ -14,6 +14,7 @@ func _run_all() -> void:
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
 	_test_mobile_governor()
+	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -38,7 +39,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _test_scripts_load() -> void:
-	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd"]:
+	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd", "res://scripts/bct_gate.gd"]:
 		_check(load(path) != null, "script loads: " + path)
 
 func _test_integrity_chain() -> void:
@@ -97,6 +98,19 @@ func _test_mission_sequence_contract() -> void:
 	_check(flow.is_complete(step), "returning to Rosa completes the first-day mission")
 	_check(flow.advance(step, "rosa") == step, "completed mission cannot advance beyond its terminal state")
 
+
+func _test_bct_gate() -> void:
+	var gate = load("res://scripts/bct_gate.gd").new()
+	var pre_hash: String = gate.hash_state({"trust":40})
+	var post_hash: String = gate.hash_state({"trust":48})
+	var valid: Dictionary = gate.assess_transition("NPC_CHOICE", "EXECUTION", "MEMORY", 2, ["player-input", "npc-state"], ["PLAYER_SESSION"], pre_hash, post_hash, "Marcus")
+	_check(gate.verify_local_record(valid), "six-strand local gate verifies evidence-backed T2 transition")
+	var no_evidence: Dictionary = gate.assess_transition("NPC_CHOICE", "EXECUTION", "MEMORY", 2, [], ["PLAYER_SESSION"], pre_hash, post_hash, "Marcus")
+	_check(no_evidence.get("trust_state") == "QUARANTINED", "BCT gate quarantines transitions without evidence")
+	var no_owner: Dictionary = gate.assess_transition("HIGH_RISK", "EXECUTION", "GOVERNANCE", 4, ["evidence"], ["PLAYER_SESSION"], pre_hash, post_hash, "Marcus")
+	_check(no_owner.get("trust_state") == "QUARANTINED", "T4 transition requires human-owner authority")
+	var owner_approved: Dictionary = gate.assess_transition("HIGH_RISK", "EXECUTION", "GOVERNANCE", 4, ["evidence"], ["HUMAN_OWNER"], pre_hash, post_hash, "Marcus")
+	_check(gate.verify_local_record(owner_approved), "T4 transition passes only with human-owner authority")
 
 func _test_mobile_governor() -> void:
 	var governor = load("res://scripts/mobile_governor.gd")
