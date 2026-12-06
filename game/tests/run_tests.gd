@@ -51,7 +51,18 @@ func _test_save_roundtrip() -> void:
 	var reader = load("res://scripts/save_integrity.gd").new()
 	var state: Dictionary = reader.load_state()
 	_check(state.get("cash", -1) == 17 and reader.verify_chain(), "save reload restores state and validates ledger head")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
+	var save_path := ProjectSettings.globalize_path("user://trenches_chicago_save.json")
+	var raw := FileAccess.open("user://trenches_chicago_save.json", FileAccess.READ)
+	var envelope: Dictionary = JSON.parse_string(raw.get_as_text())
+	raw.close()
+	envelope["state"]["cash"] = 999
+	var tamper_file := FileAccess.open("user://trenches_chicago_save.json", FileAccess.WRITE)
+	tamper_file.store_string(JSON.stringify(envelope))
+	tamper_file.close()
+	var tamper_reader = load("res://scripts/save_integrity.gd").new()
+	var tampered_state: Dictionary = tamper_reader.load_state()
+	_check(tampered_state.get("integrity_error", false), "modified save snapshot is rejected against its ledger commitment")
+	DirAccess.remove_absolute(save_path)
 
 func _test_mission_sequence_contract() -> void:
 	var flow = load("res://scripts/mission_flow.gd")
