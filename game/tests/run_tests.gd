@@ -14,6 +14,7 @@ func _run_all() -> void:
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
 	_test_mobile_governor()
+	_test_touch_stick_math()
 	await _test_easter_egg_manager()
 	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
@@ -148,6 +149,21 @@ func _test_mobile_governor() -> void:
 	_check(governor.classify(16.0, 250.0) == governor.QualityTier.HIGH, "mobile governor selects high quality inside budget")
 	_check(governor.classify(20.0, 300.0) == governor.QualityTier.BALANCED, "mobile governor selects balanced quality under moderate pressure")
 	_check(governor.classify(26.0, 700.0) == governor.QualityTier.PERFORMANCE, "mobile governor selects performance tier under pressure")
+
+
+func _test_touch_stick_math() -> void:
+	var hud_script = load("res://scripts/mobile_hud.gd")
+	_check(hud_script != null, "mobile HUD script loads for touch-input validation")
+	if hud_script == null:
+		return
+	var center: Vector2 = hud_script.normalize_stick(Vector2(85.0, 85.0))
+	var dead_zone: Vector2 = hud_script.normalize_stick(Vector2(90.0, 85.0))
+	var right: Vector2 = hud_script.normalize_stick(Vector2(140.0, 85.0))
+	var diagonal: Vector2 = hud_script.normalize_stick(Vector2(140.0, 140.0))
+	_check(center == Vector2.ZERO, "joystick center produces zero movement")
+	_check(dead_zone == Vector2.ZERO, "joystick filters accidental micro-touch movement")
+	_check(right.is_equal_approx(Vector2.RIGHT), "joystick full-right input reaches full normalized speed")
+	_check(absf(diagonal.length() - 1.0) < 0.001, "joystick diagonal input is clamped to unit magnitude")
 
 
 func _test_easter_egg_manager() -> void:
