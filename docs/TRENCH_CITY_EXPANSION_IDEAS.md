@@ -54,7 +54,9 @@ The native game currently defines these twenty discoverable keepsakes. Each is i
 | 19 | Summer 2015 Polaroid | Near the south trees |
 | 20 | Golden Thread | Near the middle of West 26th Street |
 
-### Collection rules
+#**Visual status:** The current native implementation uses a shared glowing collectible marker with a near-field title label. Item-specific meshes, pickup animations, sound cues, and scrapbook artwork remain production-polish work.
+
+## Collection rules
 
 - A keep­sake can be collected once per save.
 - Each discovery records a stable ID and the active protagonist.
