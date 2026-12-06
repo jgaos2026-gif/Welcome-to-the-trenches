@@ -58,7 +58,14 @@ func save_state(state: Dictionary) -> bool:
 	var destination := ProjectSettings.globalize_path(SAVE_PATH)
 	var temporary := ProjectSettings.globalize_path(temp)
 	var backup := destination + ".bak"
-	if FileAccess.file_exists(backup): DirAccess.remove_absolute(backup)
+	if FileAccess.file_exists(backup):
+		if not FileAccess.file_exists(destination):
+			var recovery_err := DirAccess.rename_absolute(backup, destination)
+			if recovery_err != OK:
+				DirAccess.remove_absolute(temporary)
+				return false
+		else:
+			DirAccess.remove_absolute(backup)
 	if FileAccess.file_exists(destination):
 		var backup_err := DirAccess.rename_absolute(destination, backup)
 		if backup_err != OK:
@@ -72,6 +79,10 @@ func save_state(state: Dictionary) -> bool:
 	return true
 
 func load_state() -> Dictionary:
+	var destination := ProjectSettings.globalize_path(SAVE_PATH)
+	var backup := destination + ".bak"
+	if not FileAccess.file_exists(SAVE_PATH) and FileAccess.file_exists(backup):
+		DirAccess.rename_absolute(backup, destination)
 	if not FileAccess.file_exists(SAVE_PATH): return {}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null: return {}
@@ -79,8 +90,14 @@ func load_state() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY: return {}
 	if int(parsed.get("schema", 0)) != 1: return {}
 	var entries = parsed.get("ledger", [])
+	if typeof(entries) != TYPE_ARRAY:
+		return {"integrity_error": true}
 	ledger.clear()
 	for item in entries:
+		if typeof(item) != TYPE_DICTIONARY:
+			ledger.clear()
+			last_hash = "GENESIS"
+			return {"integrity_error": true}
 		ledger.append(item)
 	last_hash = str(parsed.get("head", "GENESIS"))
 	if not verify_chain():
