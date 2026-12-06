@@ -261,17 +261,39 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	_update_hud()
 
 func _discover_easter_egg(egg: Node3D) -> void:
+	var previous_ids: Array[String] = egg_manager.get_discovered_ids()
 	var result: Dictionary = egg_manager.discover(egg)
 	if result.is_empty():
 		return
 	var egg_id: String = str(result.get("id", ""))
 	var reward: float = float(result.get("reward", 5.0))
-	money[active_character] += reward
-	integrity.record("EASTER_EGG_FOUND", {"id":egg_id,"title":result.get("title", ""), "character":active_character,"reward":reward})
 	var found_count: int = int(result.get("found_count", 0))
+	var completion_bonus := 100.0 if found_count == 20 else 0.0
+	var reward_before := {"cash":money[active_character],"discovered":previous_ids.size()}
+	var reward_after := {"cash":money[active_character] + reward + completion_bonus,"discovered":found_count}
+	var pre_hash: String = bct_gate.hash_state(reward_before)
+	var post_hash: String = bct_gate.hash_state(reward_after)
+	var gate_record: Dictionary = bct_gate.assess_transition(
+		"EASTER_EGG_REWARD",
+		"EXECUTION",
+		"MEMORY",
+		TrenchesBCTGate.RiskTier.T2,
+		["EASTER_EGG_ID:" + egg_id, "DISCOVERY_COUNT:" + str(found_count), "CASH_BEFORE:" + pre_hash, "CASH_AFTER:" + post_hash],
+		["PLAYER_SESSION"],
+		pre_hash,
+		post_hash,
+		active_character
+	)
+	if not bct_gate.verify_local_record(gate_record):
+		egg_manager.restore_discovered(previous_ids)
+		integrity.record("EVENT_QUARANTINED", gate_record)
+		_show_toast("Keepsake reward quarantined. No money was issued.")
+		return
+	integrity.record("BCT_STAGE_TRANSITION", gate_record)
+	money[active_character] += reward + completion_bonus
+	integrity.record("EASTER_EGG_FOUND", {"id":egg_id,"title":result.get("title", ""), "character":active_character,"reward":reward})
 	if found_count == 20:
-		money[active_character] += 100.0
-		integrity.record("EASTER_EGG_SET_COMPLETE", {"set":"Little Village 2015","count":20,"bonus":100.0})
+		integrity.record("EASTER_EGG_SET_COMPLETE", {"set":"Little Village 2015","count":20,"bonus":completion_bonus})
 		_show_toast("All 20 neighborhood secrets found. The block has a long memory. $100 bonus!")
 	else:
 		_show_toast("Hidden memory found: %s. +$%d (%d/20)" % [result.get("title", "Keepsake"), int(reward), found_count])
