@@ -2,7 +2,7 @@
 
 ## Premise
 
-A persistent, neighborhood-scale life simulator set in a stylized Chicago in 1998. The player begins at the Little Village Arch and builds a life through work, relationships, business, public service, or street-level storylines. Choices alter the player's circumstances and the social world over time.
+A persistent, neighborhood-scale life simulator set in a stylized Chicago in Summer 2015. The player begins at the Little Village Arch and builds a life through work, relationships, business, public service, or street-level storylines. Choices alter the player's circumstances and the social world over time.
 
 The game should feel inhabited rather than populated by disposable quest markers. NPCs have names, households, work, routines, loyalties, and memories. Their simulation is lightweight when distant and richer when the player is interacting with them.
 
