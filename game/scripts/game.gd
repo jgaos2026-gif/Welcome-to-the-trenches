@@ -289,7 +289,9 @@ func _save_game() -> void:
 		"mission_complete":mission_complete,
 		"player_position":[player.global_position.x, player.global_position.y, player.global_position.z],
 		"vehicle_position":[vehicle.global_position.x, vehicle.global_position.y, vehicle.global_position.z],
-		"vehicle_fuel":vehicle.fuel_percent
+		"vehicle_fuel":vehicle.fuel_percent,
+		"bct_gate_clock":bct_gate.logical_clock,
+		"bct_gate_head":bct_gate.previous_record_hash
 	}
 	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
 	character_positions[active_character] = state["player_position"]
@@ -300,6 +302,7 @@ func _save_game() -> void:
 func _load_game() -> void:
 	var state: Dictionary = integrity.load_state()
 	if state.is_empty(): return
+	bct_gate.restore_checkpoint(int(state.get("bct_gate_clock", 0)), str(state.get("bct_gate_head", "GENESIS")))
 	active_character = str(state.get("active_character", "Marcus"))
 	if not money.has(active_character): active_character = "Marcus"
 	character_positions = state.get("character_positions", character_positions)
