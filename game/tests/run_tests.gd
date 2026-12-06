@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_test_save_roundtrip()
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
+	_test_mobile_governor()
 	print("TRENCHES_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -23,7 +24,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _test_scripts_load() -> void:
-	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd"]:
+	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd"]:
 		_check(load(path) != null, "script loads: " + path)
 
 func _test_integrity_chain() -> void:
@@ -66,6 +67,13 @@ func _test_mission_sequence_contract() -> void:
 	step = flow.advance(step, "rosa")
 	_check(flow.is_complete(step), "returning to Rosa completes the first-day mission")
 	_check(flow.advance(step, "rosa") == step, "completed mission cannot advance beyond its terminal state")
+
+
+func _test_mobile_governor() -> void:
+	var governor = load("res://scripts/mobile_governor.gd")
+	_check(governor.classify(16.0, 250.0) == governor.QualityTier.HIGH, "mobile governor selects high quality inside budget")
+	_check(governor.classify(20.0, 300.0) == governor.QualityTier.BALANCED, "mobile governor selects balanced quality under moderate pressure")
+	_check(governor.classify(26.0, 700.0) == governor.QualityTier.PERFORMANCE, "mobile governor selects performance tier under pressure")
 
 func _test_relationship_bounds() -> void:
 	var npc = load("res://scripts/npc_agent.gd").new()
