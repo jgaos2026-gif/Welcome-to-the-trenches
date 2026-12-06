@@ -24,6 +24,7 @@ var stick_control: Control
 var look_area: Control
 var look_touch := -1
 var save_button: Button
+var active_joypad := -1
 
 func _ready() -> void:
 	layer = 10
@@ -136,19 +137,25 @@ func _on_look_input(event: InputEvent) -> void:
 func _on_stick_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			joy_touch = event.index
-			_update_stick(event.position)
+			if joy_touch == -1:
+				joy_touch = event.index
+				_update_stick(_stick_local_position(event))
 		elif event.index == joy_touch:
 			joy_touch = -1
 			move_vector = Vector2.ZERO
 			move_changed.emit(move_vector)
 			stick_control.queue_redraw()
 	elif event is InputEventScreenDrag and event.index == joy_touch:
-		_update_stick(event.position)
+		_update_stick(_stick_local_position(event))
+
+func _stick_local_position(event: InputEvent) -> Vector2:
+	var local_event := stick_control.make_input_local(event)
+	return local_event.position
 
 func _update_stick(point: Vector2) -> void:
-	var local := point - Vector2(85, 85)
-	move_vector = (local / 55.0).limit_length(1.0)
+	var local := point - stick_control.size * 0.5
+	var raw := local / 62.0
+	move_vector = Vector2.ZERO if raw.length() < 0.12 else raw.limit_length(1.0)
 	move_changed.emit(move_vector)
 	stick_control.queue_redraw()
 
@@ -174,6 +181,14 @@ func hide_dialogue() -> void:
 	dialogue_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		active_joypad = event.device
+		match event.button_index:
+			JOY_BUTTON_A: interact_pressed.emit()
+			JOY_BUTTON_Y: switch_pressed.emit()
+			JOY_BUTTON_START: pause_pressed.emit()
+	if event is InputEventJoypadMotion:
+		active_joypad = event.device
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_E: interact_pressed.emit()
 		elif event.keycode == KEY_TAB: switch_pressed.emit()
