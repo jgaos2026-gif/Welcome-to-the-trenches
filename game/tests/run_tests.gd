@@ -40,10 +40,10 @@ func _run_all() -> void:
 		var boot_payload: Dictionary = JSON.parse_string(str(boot_events[0].get("payload_json", "{}"))) if not boot_events.is_empty() else {}
 		_check(boot_payload.get("year", 0) == 2015, "native world boot is stamped with the canonical 2015 setting")
 		_check(absf(float(instance.get("world_minutes")) - 570.0) < 1.0, "new game begins at 09:30 local game time")
-	_check(is_equal_approx(instance.vehicle.rotation.y, -PI * 0.5), "vehicle is aligned with the east-west 26th Street roadway")
-	instance.vehicle.global_position = Vector3(42.0, 1.0, 10.0)
-	instance.call("_recover_vehicle")
-	_check(instance.vehicle.global_position.x <= 38.0 and instance.vehicle.global_position.z <= 5.0, "roadside recovery returns vehicle inside drivable road bounds")
+		_check(is_equal_approx(instance.vehicle.rotation.y, -PI * 0.5), "vehicle is aligned with the east-west 26th Street roadway")
+		instance.vehicle.global_position = Vector3(42.0, 1.0, 10.0)
+		instance.call("_recover_vehicle")
+		_check(instance.vehicle.global_position.x <= 38.0 and instance.vehicle.global_position.z <= 5.0, "roadside recovery returns vehicle inside drivable road bounds")
 		var residents: Array = instance.get("npcs")
 		if not residents.is_empty():
 			var resident = residents[0]
