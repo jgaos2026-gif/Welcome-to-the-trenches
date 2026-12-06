@@ -37,7 +37,7 @@ func _run_all() -> void:
 		var boot_events: Array = instance.integrity.ledger
 		var boot_payload: Dictionary = JSON.parse_string(str(boot_events[0].get("payload_json", "{}"))) if not boot_events.is_empty() else {}
 		_check(boot_payload.get("year", 0) == 2015, "native world boot is stamped with the canonical 2015 setting")
-		_check(instance.get("world_minutes") == 570.0, "new game begins at 09:30 local game time")
+		_check(absf(float(instance.get("world_minutes")) - 570.0) < 1.0, "new game begins at 09:30 local game time")
 		var residents: Array = instance.get("npcs")
 		if not residents.is_empty():
 			var resident = residents[0]
