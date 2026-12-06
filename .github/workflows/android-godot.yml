@@ -17,6 +17,7 @@ concurrency:
 jobs:
   validate-and-export:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       ANDROID_HOME: /usr/lib/android-sdk
       ANDROID_SDK_ROOT: /usr/lib/android-sdk
@@ -65,7 +66,8 @@ jobs:
         run: godot --headless --editor --path game --quit
 
       - name: Run deterministic project checks
-        run: godot --headless --path game --script res://tests/run_tests.gd
+        timeout-minutes: 3
+        run: timeout --signal=TERM --kill-after=10s 170s godot --headless --path game --script res://tests/run_tests.gd
 
       - name: Export Android APK
         env:
