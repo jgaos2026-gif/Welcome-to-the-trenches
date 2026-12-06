@@ -16,6 +16,7 @@ The repository README and docs/GAME_DESIGN.md, docs/ARCHITECTURE.md, docs/NPC_CO
 - Third-person CharacterBody3D controller with physical collision and camera follow.
 - Four named residents plus an interactable payphone.
 - Twenty hidden Little Village keepsakes with one-time discovery rewards, persistent IDs, and a full-set bonus.
+- Persistent 24-hour game clock beginning at 09:30, dynamic sun/sky/ambient/fog lighting, day counter, and HUD clock.
 - Individual NPC trust, loyalty, grudge, and suspicion values with deterministic reaction rules.
 - Drivable VehicleBody3D sedan with VehicleWheel3D suspension/steering nodes, collision shape, throttle, braking, fuel, and trunk-capacity data.
 - Introductory payphone → Rosa → Mr. Johnson → Rosa story path with a bounded reward.
@@ -57,6 +58,7 @@ Android export is automated by .github/workflows/android-godot.yml. The workflow
 - No full open city, streaming district graph, interiors, traffic simulation, pedestrians at scale, or autonomous daily schedules.
 - No combat, weapons, police/EMS career gameplay, jail system, multiplayer, or full career branches in this native slice.
 - The twenty Easter egg objects are a first collectible pass, not a complete side-quest or collectible archive system.
+- NPC work, school, shop and sleep schedules are not yet driven by the new game clock.
 - No production asset pipeline, professional animation, lip sync, or cinematic cutscenes.
 - No production SB688/SB689 integration, independent verifier, external anchor, TES normal-form computation, mathematical braid-generator mapping, digital signature, or certified BCT deployment. The local gate is a BCT-informed game policy prototype, not proof of BCT, and LOCAL_VERIFIED is not a formal certification.
 - No physical Android installation, target-device performance, thermal, battery, controller, accessibility, or long-session test has yet been recorded. The governor currently reacts to frame-time and process-memory measurements only.
