@@ -131,11 +131,15 @@ func _talk_to(npc: Node3D) -> void:
 	elif id == "johnson": line = "I have watched this neighborhood change for decades. People still make the place."
 	elif id == "tony": line = "Cars don't fix themselves. You need work, you come see me."
 	elif id == "nia": line = "I'm putting together a neighborhood mural. Everybody's got a story."
-	var choices: Array[Dictionary] = [
-		{"id":"kind","label":"Be respectful"},
-		{"id":"neutral","label":"Keep it casual"},
-		{"id":"aggressive","label":"Come on strong"}
-	]
+	var choices: Array[Dictionary]
+	if id == "payphone":
+		choices = [{"id":"neutral","label":"Call the number"}]
+	else:
+		choices = [
+			{"id":"kind","label":"Be respectful"},
+			{"id":"neutral","label":"Keep it casual"},
+			{"id":"aggressive","label":"Come on strong"}
+		]
 	hud.show_dialogue(speaker, line, choices, func(choice: String): _resolve_dialogue(npc, choice))
 
 func _resolve_dialogue(npc: Node3D, choice: String) -> void:
@@ -147,7 +151,7 @@ func _resolve_dialogue(npc: Node3D, choice: String) -> void:
 		_show_toast("Choice held: validation failed.")
 		return
 	var npc_before := {"trust":npc.trust,"grudge":npc.grudge,"loyalty":npc.loyalty,"suspicion":npc.suspicion}
-	npc.react_to_choice(choice)
+	if npc.npc_id != "payphone": npc.react_to_choice(choice)
 	var entry := integrity.record("NPC_CHOICE_COMMITTED", payload)
 	if not integrity.verify_chain():
 		npc.trust = npc_before["trust"]
