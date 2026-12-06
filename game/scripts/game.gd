@@ -20,6 +20,7 @@ var reputation := {"Marcus": 0.0, "Renee": 0.0}
 var fear := {"Marcus": 0.0, "Renee": 0.0}
 var energy := {"Marcus": 100.0, "Renee": 100.0}
 var inventory := {"Marcus": [], "Renee": []}
+var character_positions := {"Marcus":[0.0, 0.15, 2.5], "Renee":[2.0, 0.15, 2.5]}
 var mission_step := 0
 var mission_complete := false
 var nearby: Node3D
@@ -196,8 +197,10 @@ func _switch_character() -> void:
 	if driving:
 		_show_toast("Park and exit before switching.")
 		return
+	character_positions[active_character] = [player.position.x, player.position.y, player.position.z]
 	active_character = "Renee" if active_character == "Marcus" else "Marcus"
-	player.position += Vector3(0.8, 0, 0.8)
+	var next_position: Array = character_positions[active_character]
+	player.position = Vector3(next_position[0], next_position[1], next_position[2])
 	integrity.record("CHARACTER_SWITCH", {"active":active_character})
 	_show_toast(active_character + " is now active.")
 	_update_hud()
@@ -221,6 +224,7 @@ func _save_game() -> void:
 		"fear":fear,
 		"energy":energy,
 		"inventory":inventory,
+		"character_positions":character_positions,
 		"mission_step":mission_step,
 		"mission_complete":mission_complete,
 		"player_position":[player.global_position.x, player.global_position.y, player.global_position.z],
@@ -228,6 +232,8 @@ func _save_game() -> void:
 		"vehicle_fuel":vehicle.fuel_percent
 	}
 	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
+	character_positions[active_character] = state["player_position"]
+	state["character_positions"] = character_positions
 	var ok: bool = integrity.save_state(state)
 	_show_toast("Game saved." if ok else "Save failed. Storage unavailable.")
 
@@ -235,6 +241,8 @@ func _load_game() -> void:
 	var state: Dictionary = integrity.load_state()
 	if state.is_empty(): return
 	active_character = str(state.get("active_character", "Marcus"))
+	if not money.has(active_character): active_character = "Marcus"
+	character_positions = state.get("character_positions", character_positions)
 	money = state.get("money", money)
 	reputation = state.get("reputation", reputation)
 	fear = state.get("fear", fear)
@@ -244,6 +252,7 @@ func _load_game() -> void:
 	mission_complete = bool(state.get("mission_complete", false))
 	var pp: Array = state.get("player_position", [0.0, 0.15, 2.5])
 	player.position = Vector3(pp[0], pp[1], pp[2])
+	character_positions[active_character] = pp
 	var vp: Array = state.get("vehicle_position", [5.0, 0.15, 4.0])
 	vehicle.position = Vector3(vp[0], vp[1], vp[2])
 	vehicle.fuel_percent = float(state.get("vehicle_fuel", 82.0))
