@@ -34,8 +34,8 @@ func assess_transition(
 	source_strand: String,
 	destination_strand: String,
 	risk_tier: int,
-	evidence_refs: Array[String],
-	authorization_refs: Array[String],
+	evidence_refs: Array,
+	authorization_refs: Array,
 	pre_state_hash: String,
 	post_state_hash: String,
 	actor_id: String
