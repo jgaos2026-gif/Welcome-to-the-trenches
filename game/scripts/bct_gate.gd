@@ -18,6 +18,13 @@ var logical_clock := 0
 var previous_record_hash := "GENESIS"
 var records: Array[Dictionary] = []
 
+func hash_state(state: Dictionary) -> String:
+	var canonical := JSON.stringify(state, "", true, true)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(canonical.to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
 func assess_transition(
 	event_type: String,
 	source_strand: String,
@@ -33,6 +40,8 @@ func assess_transition(
 	var reasons: Array[String] = []
 	if source_strand not in CANONICAL_STRANDS or destination_strand not in CANONICAL_STRANDS:
 		reasons.append("UNKNOWN_STRAND")
+	if risk_tier < RiskTier.T0 or risk_tier > RiskTier.T4:
+		reasons.append("INVALID_RISK_TIER")
 	if evidence_refs.is_empty():
 		reasons.append("EVIDENCE_REQUIRED")
 	if risk_tier >= RiskTier.T2 and authorization_refs.is_empty():
@@ -89,4 +98,13 @@ func verify_local_record(record: Dictionary) -> bool:
 		return false
 	if int(record.get("logical_clock", 0)) < 1:
 		return false
-	return true
+	if record.get("source_strand_id") not in CANONICAL_STRANDS or record.get("destination_strand_id") not in CANONICAL_STRANDS:
+		return false
+	var expected_hash := str(record.get("exact_record_hash", ""))
+	var unsigned_record := record.duplicate(true)
+	unsigned_record.erase("exact_record_hash")
+	var canonical := JSON.stringify(unsigned_record, "", true, true)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(canonical.to_utf8_buffer())
+	return ctx.finish().hex_encode() == expected_hash
