@@ -7,6 +7,7 @@ const VehicleScript = preload("res://scripts/vehicle_controller.gd")
 const HUDScript = preload("res://scripts/mobile_hud.gd")
 const IntegrityScript = preload("res://scripts/save_integrity.gd")
 const MissionFlow = preload("res://scripts/mission_flow.gd")
+const GovernorScript = preload("res://scripts/mobile_governor.gd")
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -14,6 +15,7 @@ var hud: TrenchesHUD
 var vehicle: TrenchesVehicle
 var npcs: Array[TrenchesNPC] = []
 var integrity: TrenchesSaveIntegrity
+var governor: TrenchesMobileGovernor
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
@@ -59,6 +61,10 @@ func _ready() -> void:
 	hud.interact_pressed.connect(_interact)
 	hud.switch_pressed.connect(_switch_character)
 	hud.pause_pressed.connect(_save_game)
+	governor = GovernorScript.new()
+	governor.name = "MobilePerformanceGovernor"
+	governor.quality_changed.connect(_on_quality_changed)
+	add_child(governor)
 	_load_game()
 	_update_hud()
 	integrity.record("WORLD_BOOT", {"district":"Little Village","street":"West 26th Street","year":1998})
@@ -258,6 +264,10 @@ func _load_game() -> void:
 	vehicle.fuel_percent = float(state.get("vehicle_fuel", 82.0))
 	if state.get("integrity_error", false):
 		_show_toast("Save integrity conflict. New session started.")
+
+
+func _on_quality_changed(tier_name: String, frame_time_ms: float, memory_mb: float) -> void:
+	integrity.record("MOBILE_QUALITY_TIER", {"tier":tier_name,"frame_time_ms":frame_time_ms,"memory_mb":memory_mb,"thermal":"UNAVAILABLE","battery":"UNAVAILABLE"})
 
 func _show_toast(message: String) -> void:
 	if not is_instance_valid(hud): return
