@@ -100,8 +100,14 @@ func restore_discovered(ids: Variant) -> void:
 	discovered.clear()
 	for value in ids:
 		var egg_id := str(value)
-		if EGG_DATA.any(func(item: Dictionary) -> bool: return str(item["id"]) == egg_id) and not discovered.has(egg_id):
+		if _is_known_id(egg_id) and not discovered.has(egg_id):
 			discovered.append(egg_id)
 	for egg in get_children():
 		if egg.has_meta("easter_egg_id") and discovered.has(str(egg.get_meta("easter_egg_id"))):
 			egg.visible = false
+
+func _is_known_id(egg_id: String) -> bool:
+	for data in EGG_DATA:
+		if str(data["id"]) == egg_id:
+			return true
+	return false
