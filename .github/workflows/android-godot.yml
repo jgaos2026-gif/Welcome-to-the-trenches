@@ -56,6 +56,8 @@ jobs:
           echo "--- Android export preset ---"
           cat game/export_presets.cfg
           test -x /usr/lib/android-sdk/build-tools/34.0.0/aapt
+          test -x /usr/lib/android-sdk/build-tools/34.0.0/apksigner
+          test -x /usr/lib/android-sdk/build-tools/34.0.0/zipalign
           test -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java
           test -s "$HOME/.android/debug.keystore"
 
@@ -76,14 +78,15 @@ jobs:
 
       - name: Verify APK package
         run: |
-          test -s game/build/WelcomeToTheTrenches.apk
-          file game/build/WelcomeToTheTrenches.apk
-          unzip -t game/build/WelcomeToTheTrenches.apk
-          /usr/lib/android-sdk/build-tools/34.0.0/apksigner verify --verbose --print-certs game/build/WelcomeToTheTrenches.apk
-          /usr/lib/android-sdk/build-tools/34.0.0/zipalign -c -v 4 game/build/WelcomeToTheTrenches.apk
-          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging game/build/WelcomeToTheTrenches.apk | grep -F "package: name='com.jgaenterprises.welcometotrenches'"
-          sha256sum game/build/WelcomeToTheTrenches.apk > artifacts/SHA256SUMS.txt
-          cp game/build/WelcomeToTheTrenches.apk artifacts/
+          set -euo pipefail
+          APK="game/build/WelcomeToTheTrenches.apk"
+          test -s "$APK"
+          unzip -tq "$APK"
+          /usr/lib/android-sdk/build-tools/34.0.0/apksigner verify --verbose --print-certs "$APK"
+          /usr/lib/android-sdk/build-tools/34.0.0/zipalign -c -v 4 "$APK"
+          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging "$APK" | grep -F "package: name='com.jgaenterprises.welcometotrenches'"
+          sha256sum "$APK" > artifacts/SHA256SUMS.txt
+          cp "$APK" artifacts/
 
       - name: Upload verified build output
         uses: actions/upload-artifact@v4
