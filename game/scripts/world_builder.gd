@@ -68,6 +68,7 @@ func _build_neighborhood() -> void:
 	var asphalt := _mat(Color(0.105, 0.12, 0.12), 0.96)
 	var sidewalk := _mat(Color(0.40, 0.39, 0.35))
 	var curb := _mat(Color(0.57, 0.53, 0.45))
+	_box(self, "Neighborhood_Ground", Vector3(100, 0.4, 54), Vector3(0, -0.42, 0), _mat(Color(0.20, 0.22, 0.19)), true)
 	_box(self, "West_26th_Asphalt", Vector3(82, 0.18, 15), Vector3(0, -0.12, 0), asphalt)
 	_box(self, "North_Sidewalk", Vector3(82, 0.32, 4.2), Vector3(0, -0.02, -9.5), sidewalk)
 	_box(self, "South_Sidewalk", Vector3(82, 0.32, 4.2), Vector3(0, -0.02, 9.5), sidewalk)
@@ -146,5 +147,6 @@ func _build_street_furniture() -> void:
 		{"id":"rosa","name":"Rosa","role":"Taqueria owner","position":Vector3(8.0, 0.0, -10.8),"trust":42.0,"loyalty":20.0,"grudge":0.0,"suspicion":8.0},
 		{"id":"johnson","name":"Mr. Johnson","role":"Neighborhood elder","position":Vector3(-7.0, 0.0, 11.0),"trust":55.0,"loyalty":35.0,"grudge":0.0,"suspicion":4.0},
 		{"id":"tony","name":"Tony","role":"Mechanic","position":Vector3(28.0, 0.0, -10.8),"trust":30.0,"loyalty":25.0,"grudge":5.0,"suspicion":18.0},
-		{"id":"nia","name":"Nia","role":"Local artist","position":Vector3(14.0, 0.0, 11.0),"trust":38.0,"loyalty":18.0,"grudge":0.0,"suspicion":12.0}
+		{"id":"nia","name":"Nia","role":"Local artist","position":Vector3(14.0, 0.0, 11.0),"trust":38.0,"loyalty":18.0,"grudge":0.0,"suspicion":12.0},
+		{"id":"payphone","name":"Payphone","role":"26th Street phone","position":Vector3(0.0, 0.0, -5.8),"trust":0.0,"loyalty":0.0,"grudge":0.0,"suspicion":0.0}
 	]
