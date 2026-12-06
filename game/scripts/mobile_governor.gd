@@ -50,6 +50,8 @@ func _process(delta: float) -> void:
 			current_tier = candidate
 			_apply_tier(current_tier)
 			quality_changed.emit(_tier_name(current_tier), frame_time_ema_ms, last_memory_mb)
+	elif candidate == current_tier:
+		recovery_clock = 0.0
 
 func _apply_tier(tier: int) -> void:
 	match tier:
