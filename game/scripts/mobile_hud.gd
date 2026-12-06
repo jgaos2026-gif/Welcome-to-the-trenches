@@ -6,6 +6,7 @@ signal look_dragged(delta: Vector2)
 signal interact_pressed
 signal switch_pressed
 signal pause_pressed
+signal recover_pressed
 
 var move_vector := Vector2.ZERO
 var joy_origin := Vector2.ZERO
@@ -24,6 +25,7 @@ var stick_control: Control
 var look_area: Control
 var look_touch := -1
 var save_button: Button
+var recover_button: Button
 var active_joypad := -1
 
 func _ready() -> void:
@@ -70,6 +72,8 @@ func _build_ui() -> void:
 	switch_button.pressed.connect(func(): switch_pressed.emit())
 	save_button = _make_button(root, "SAVE", Vector2(-94, 18), Vector2(78, 42), Color(0.16, 0.20, 0.19))
 	save_button.pressed.connect(func(): pause_pressed.emit())
+	recover_button = _make_button(root, "RECOVER", Vector2(-176, -230), Vector2(148, 62), Color(0.38, 0.20, 0.16))
+	recover_button.pressed.connect(func(): recover_pressed.emit())
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	dialogue_panel.position = Vector2(-280, -190)
@@ -113,6 +117,7 @@ func _layout() -> void:
 	interact_button.position = Vector2(size.x - 170, size.y - 154)
 	switch_button.position = Vector2(size.x - 170, size.y - 78)
 	save_button.position = Vector2(size.x - 100, 18)
+	recover_button.position = Vector2(size.x - 170, size.y - 226)
 	stick_control.position = Vector2(28, size.y - 190)
 	for child in get_children():
 		pass
@@ -186,6 +191,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			JOY_BUTTON_A: interact_pressed.emit()
 			JOY_BUTTON_Y: switch_pressed.emit()
+			JOY_BUTTON_X: recover_pressed.emit()
 			JOY_BUTTON_START: pause_pressed.emit()
 	if event is InputEventJoypadMotion:
 		active_joypad = event.device
