@@ -10,6 +10,7 @@ const MissionFlow = preload("res://scripts/mission_flow.gd")
 const GovernorScript = preload("res://scripts/mobile_governor.gd")
 const BCTGateScript = preload("res://scripts/bct_gate.gd")
 const EggManagerScript = preload("res://scripts/easter_egg_manager.gd")
+const GameMenuScript = preload("res://scripts/game_menu.gd")
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -20,6 +21,7 @@ var integrity: TrenchesSaveIntegrity
 var governor: TrenchesMobileGovernor
 var bct_gate: TrenchesBCTGate
 var egg_manager
+var game_menu: TrenchesGameMenu
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
@@ -70,6 +72,8 @@ func _ready() -> void:
 	world.add_child(vehicle)
 	hud = HUDScript.new()
 	add_child(hud)
+	game_menu = GameMenuScript.new()
+	add_child(game_menu)
 	hud.move_changed.connect(_on_move)
 	hud.look_dragged.connect(_on_look_dragged)
 	hud.interact_pressed.connect(_interact)
@@ -80,6 +84,7 @@ func _ready() -> void:
 	governor.quality_changed.connect(_on_quality_changed)
 	add_child(governor)
 	_load_game()
+	_update_game_menu()
 	_update_hud()
 	integrity.record("WORLD_BOOT", {"district":"Little Village","street":"West 26th Street","year":2015})
 	_show_intro()
@@ -95,6 +100,7 @@ func _process(delta: float) -> void:
 		world.set_time_of_day(world_minutes / 60.0)
 		last_lighting_minute = minute_key
 	_find_nearby()
+	_update_game_menu()
 	if driving and is_instance_valid(vehicle):
 		var throttle := -drive_input.y
 		var steering := drive_input.x
@@ -332,6 +338,21 @@ func _switch_character() -> void:
 
 func _show_intro() -> void:
 	hud.show_dialogue("WELCOME TO THE TRENCHES", "Chicago, Summer 2015. Little Village. A new day on West 26th Street. Your choices shape relationships, opportunity, and the life you build here.", [{"id":"start","label":"Let's go"}], func(_choice: String): hud.hide_dialogue())
+
+func _update_game_menu() -> void:
+	if not is_instance_valid(game_menu):
+		return
+	var map_points: Array[Dictionary] = [
+		{"name":"Little Village Arch", "position":Vector3(-33.0, 0.0, -4.5)},
+		{"name":"Taqueria Rosa", "position":Vector3(8.0, 0.0, -10.8)},
+		{"name":"Mr. Johnson", "position":Vector3(-7.0, 0.0, 11.0)},
+		{"name":"Tony's Auto", "position":Vector3(28.0, 0.0, -10.8)},
+		{"name":"Golden Gym", "position":Vector3(13.0, 0.0, 18.0)},
+		{"name":"Vehicle", "position":vehicle.global_position}
+	]
+	var map_position: Vector3 = vehicle.global_position if driving else player.global_position
+	game_menu.update_world(map_position, map_points)
+	game_menu.update_inventory(inventory.get(active_character, []))
 
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
