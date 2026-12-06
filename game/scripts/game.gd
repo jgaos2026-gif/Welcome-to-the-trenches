@@ -6,6 +6,7 @@ const NPCScript = preload("res://scripts/npc_agent.gd")
 const VehicleScript = preload("res://scripts/vehicle_controller.gd")
 const HUDScript = preload("res://scripts/mobile_hud.gd")
 const IntegrityScript = preload("res://scripts/save_integrity.gd")
+const MissionFlow = preload("res://scripts/mission_flow.gd")
 
 var world: Node3D
 var player: CharacterBody3D
@@ -158,15 +159,11 @@ func _resolve_dialogue(npc: Node3D, choice: String) -> void:
 		return
 	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
 	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
-	if mission_step == 0 and npc.npc_id == "payphone":
-		mission_step = 1
-		integrity.record("MISSION_STEP", {"step":1,"event":"PAYPHONE_CALL"})
-	elif mission_step == 1 and npc.npc_id == "rosa":
-		mission_step = 2
-	elif mission_step == 2 and npc.npc_id == "johnson":
-		mission_step = 3
-	elif mission_step == 3 and npc.npc_id == "rosa":
-		mission_step = 4
+	var previous_step := mission_step
+	mission_step = MissionFlow.advance(mission_step, npc.npc_id)
+	if mission_step != previous_step:
+		integrity.record("MISSION_STEP", {"from":previous_step,"to":mission_step,"npc":npc.npc_id})
+	if MissionFlow.is_complete(mission_step) and not mission_complete:
 		mission_complete = true
 		money[active_character] += 35.0
 		energy[active_character] = maxf(0.0, energy[active_character] - 4.0)
