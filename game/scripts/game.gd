@@ -8,12 +8,12 @@ const HUDScript = preload("res://scripts/mobile_hud.gd")
 const IntegrityScript = preload("res://scripts/save_integrity.gd")
 const MissionFlow = preload("res://scripts/mission_flow.gd")
 
-var world: Node3D
-var player: CharacterBody3D
-var hud: CanvasLayer
-var vehicle: VehicleBody3D
-var npcs: Array[Node3D] = []
-var integrity: RefCounted
+var world: TrenchesWorld
+var player: TrenchesPlayer
+var hud: TrenchesHUD
+var vehicle: TrenchesVehicle
+var npcs: Array[TrenchesNPC] = []
+var integrity: TrenchesSaveIntegrity
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
@@ -45,7 +45,7 @@ func _ready() -> void:
 	player.position = Vector3(0, 0.15, 2.5)
 	add_child(player)
 	for data in world.npc_spawns:
-		var npc = NPCScript.new()
+		var npc: TrenchesNPC = NPCScript.new()
 		npc.configure(data, player)
 		world.add_child(npc)
 		npcs.append(npc)
@@ -122,7 +122,7 @@ func _interact() -> void:
 	else:
 		_talk_to(nearby)
 
-func _talk_to(npc: Node3D) -> void:
+func _talk_to(npc: TrenchesNPC) -> void:
 	var id: String = npc.npc_id
 	var speaker: String = npc.display_name
 	var line := "The block has a long memory. What brings you around?"
@@ -142,7 +142,7 @@ func _talk_to(npc: Node3D) -> void:
 		]
 	hud.show_dialogue(speaker, line, choices, func(choice: String): _resolve_dialogue(npc, choice))
 
-func _resolve_dialogue(npc: Node3D, choice: String) -> void:
+func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	var payload := {"character":active_character,"npc":npc.npc_id,"choice":choice,"mission_step":mission_step}
 	# OBSERVED -> VERIFY -> VALIDATE -> CERTIFY -> COMMIT. This local gate is a prototype, not an SB688 certification.
 	var candidate_ok: bool = npc != null and choice in ["kind", "neutral", "aggressive"] and money[active_character] >= 0.0
