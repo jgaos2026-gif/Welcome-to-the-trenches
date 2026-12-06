@@ -16,6 +16,7 @@ func _run_all() -> void:
 	_test_mobile_governor()
 	_test_easter_egg_manager()
 	_test_game_menu()
+	_test_mobile_joystick()
 	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
@@ -172,6 +173,18 @@ func _test_easter_egg_manager() -> void:
 	_check(restored.get_discovered_ids().size() == 1 and not restored.get_child(0).visible, "Easter egg discovery survives snapshot restoration")
 	manager.queue_free()
 	restored.queue_free()
+
+func _test_mobile_joystick() -> void:
+	var hud_script = load("res://scripts/mobile_hud.gd")
+	var hud = hud_script.new()
+	root.add_child(hud)
+	await process_frame
+	hud._update_stick(Vector2(140, 85))
+	_check(hud.move_vector.x > 0.99 and absf(hud.move_vector.y) < 0.01, "touch joystick maps local control coordinates to full right input")
+	hud._update_stick(Vector2(85, 30))
+	_check(hud.move_vector.y < -0.99 and absf(hud.move_vector.x) < 0.01, "touch joystick maps local control coordinates to full forward input")
+	hud.queue_free()
+	await process_frame
 
 func _test_game_menu() -> void:
 	var menu_script = load("res://scripts/game_menu.gd")
