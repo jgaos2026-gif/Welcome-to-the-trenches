@@ -22,6 +22,7 @@ The repository README and docs/GAME_DESIGN.md, docs/ARCHITECTURE.md, docs/NPC_CO
 - Touch joystick, interaction, switch, and save controls; keyboard and gamepad fallback.
 - Local save envelope and SHA-256 chained event ledger with tamper detection.
 - Mobile GL Compatibility renderer, fog, sky, directional light and bounded shadow distance.
+- Adaptive mobile quality governor using measured frame time and process-memory pressure, with HIGH / BALANCED / PERFORMANCE tiers and hysteresis. Thermal and battery telemetry are explicitly UNAVAILABLE in this pure-GDScript build; they are not simulated or claimed.
 
 ## Controls
 
@@ -54,6 +55,6 @@ Android export is automated by .github/workflows/android-godot.yml. The workflow
 - No combat, weapons, police/EMS career gameplay, jail system, multiplayer, or full career branches in this native slice.
 - No production asset pipeline, professional animation, lip sync, or cinematic cutscenes.
 - No production SB688 integration, independent verifier, external anchor, digital signature, or certified BCT deployment. The local event chain is a prototype integrity aid only.
-- No physical Android installation, target-device performance, thermal, battery, controller, accessibility, or long-session test has yet been recorded.
+- No physical Android installation, target-device performance, thermal, battery, controller, accessibility, or long-session test has yet been recorded. The governor currently reacts to frame-time and process-memory measurements only.
 
 A green export is not a release certification. APK installation and runtime acceptance must still be completed on the actual Android phone.
