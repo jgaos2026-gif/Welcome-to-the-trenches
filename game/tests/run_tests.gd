@@ -7,6 +7,7 @@ func _initialize() -> void:
 	_test_scripts_load()
 	_test_integrity_chain()
 	_test_integrity_tamper()
+	_test_save_roundtrip()
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
 	print("TRENCHES_TESTS checks=%d failures=%d" % [checks, failures])
@@ -36,6 +37,20 @@ func _test_integrity_tamper() -> void:
 	integrity.record("CHOICE", {"cash":10})
 	integrity.ledger[0]["payload"]["cash"] = 999
 	_check(not integrity.verify_chain(), "modified event payload is detected")
+	var head_only = load("res://scripts/save_integrity.gd").new()
+	head_only.last_hash = "FORGED_HEAD"
+	_check(not head_only.verify_chain(), "forged ledger head is rejected even with an empty ledger")
+
+
+func _test_save_roundtrip() -> void:
+	var writer = load("res://scripts/save_integrity.gd").new()
+	writer.record("CHECKPOINT", {"mission_step":2})
+	var saved: bool = writer.save_state({"cash":17,"mission_step":2})
+	_check(saved, "save checkpoint writes successfully")
+	var reader = load("res://scripts/save_integrity.gd").new()
+	var state: Dictionary = reader.load_state()
+	_check(state.get("cash", -1) == 17 and reader.verify_chain(), "save reload restores state and validates ledger head")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
 
 func _test_mission_sequence_contract() -> void:
 	var flow = load("res://scripts/mission_flow.gd")
