@@ -46,6 +46,10 @@ func set_controls(move: Vector2, look: Vector2 = Vector2.ZERO) -> void:
 	move_input = move.limit_length(1.0)
 	look_input = look
 
+func apply_look(delta_pixels: Vector2) -> void:
+	camera_pivot.rotation.y -= delta_pixels.x * 0.004
+	camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta_pixels.y * 0.003, -0.65, 0.25)
+
 func _physics_process(delta: float) -> void:
 	if in_vehicle:
 		visible = false
