@@ -66,14 +66,13 @@ func _process(delta: float) -> void:
 	play_time += delta
 	_find_nearby()
 	if driving and is_instance_valid(vehicle):
-		var throttle := 0.0
-		var steering := 0.0
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): throttle += 1.0
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): throttle -= 0.7
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): steering -= 1.0
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): steering += 1.0
+		var throttle := -drive_input.y
+		var steering := drive_input.x
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): throttle = 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): throttle = -0.7
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): steering = -1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): steering = 1.0
 		vehicle.drive(throttle, steering, Input.is_key_pressed(KEY_SPACE))
-		drive_input = Vector2(steering, throttle)
 	else:
 		vehicle.drive(0.0, 0.0, true)
 	if Input.is_key_pressed(KEY_ESCAPE):
@@ -126,7 +125,8 @@ func _talk_to(npc: Node3D) -> void:
 	var id: String = npc.npc_id
 	var speaker: String = npc.display_name
 	var line := "The block has a long memory. What brings you around?"
-	if id == "rosa": line = "I'm Rosa. Everybody comes through here eventually. You new around 26th Street?"
+	if id == "payphone": line = "A payphone on the corner. A folded number is tucked under the receiver. Make the call and start your first day."
+	elif id == "rosa": line = "I'm Rosa. Everybody comes through here eventually. You new around 26th Street?"
 	elif id == "johnson": line = "I have watched this neighborhood change for decades. People still make the place."
 	elif id == "tony": line = "Cars don't fix themselves. You need work, you come see me."
 	elif id == "nia": line = "I'm putting together a neighborhood mural. Everybody's got a story."
@@ -158,7 +158,10 @@ func _resolve_dialogue(npc: Node3D, choice: String) -> void:
 		return
 	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
 	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
-	if mission_step == 1 and npc.npc_id == "rosa":
+	if mission_step == 0 and npc.npc_id == "payphone":
+		mission_step = 1
+		integrity.record("MISSION_STEP", {"step":1,"event":"PAYPHONE_CALL"})
+	elif mission_step == 1 and npc.npc_id == "rosa":
 		mission_step = 2
 	elif mission_step == 2 and npc.npc_id == "johnson":
 		mission_step = 3
@@ -223,9 +226,9 @@ func _save_game() -> void:
 		"vehicle_position":[vehicle.global_position.x, vehicle.global_position.y, vehicle.global_position.z],
 		"vehicle_fuel":vehicle.fuel_percent
 	}
+	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
 	var ok: bool = integrity.save_state(state)
 	_show_toast("Game saved." if ok else "Save failed. Storage unavailable.")
-	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
 
 func _load_game() -> void:
 	var state: Dictionary = integrity.load_state()
@@ -247,6 +250,7 @@ func _load_game() -> void:
 		_show_toast("Save integrity conflict. New session started.")
 
 func _show_toast(message: String) -> void:
+	if not is_instance_valid(hud): return
 	hud.mission_label.text = "NOTICE  " + message
 
 func _notification(what: int) -> void:
