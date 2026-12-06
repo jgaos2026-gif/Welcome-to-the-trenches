@@ -290,6 +290,10 @@ func _save_game() -> void:
 		"player_position":[player.global_position.x, player.global_position.y, player.global_position.z],
 		"vehicle_position":[vehicle.global_position.x, vehicle.global_position.y, vehicle.global_position.z],
 		"vehicle_fuel":vehicle.fuel_percent,
+		"vehicle_engine_condition":vehicle.engine_condition,
+		"vehicle_body_condition":vehicle.body_condition,
+		"npc_state":_capture_npc_state(),
+		"world_time":play_time,
 		"bct_gate_clock":bct_gate.logical_clock,
 		"bct_gate_head":bct_gate.previous_record_hash
 	}
@@ -318,9 +322,44 @@ func _load_game() -> void:
 	character_positions[active_character] = pp
 	var vp: Array = state.get("vehicle_position", [5.0, 0.15, 4.0])
 	vehicle.position = Vector3(vp[0], vp[1], vp[2])
-	vehicle.fuel_percent = float(state.get("vehicle_fuel", 82.0))
+	vehicle.fuel_percent = clampf(float(state.get("vehicle_fuel", 82.0)), 0.0, 100.0)
+	vehicle.engine_condition = clampf(float(state.get("vehicle_engine_condition", 94.0)), 0.0, 100.0)
+	vehicle.body_condition = clampf(float(state.get("vehicle_body_condition", 100.0)), 0.0, 100.0)
+	play_time = maxf(0.0, float(state.get("world_time", 0.0)))
+	_restore_npc_state(state.get("npc_state", {}))
 	if state.get("integrity_error", false):
 		_show_toast("Save integrity conflict. New session started.")
+
+
+func _capture_npc_state() -> Dictionary:
+	var snapshot: Dictionary = {}
+	for npc in npcs:
+		if not is_instance_valid(npc):
+			continue
+		snapshot[npc.npc_id] = {
+			"trust": npc.trust,
+			"loyalty": npc.loyalty,
+			"grudge": npc.grudge,
+			"suspicion": npc.suspicion,
+			"position": [npc.global_position.x, npc.global_position.y, npc.global_position.z]
+		}
+	return snapshot
+
+
+func _restore_npc_state(snapshot: Variant) -> void:
+	if not snapshot is Dictionary:
+		return
+	for npc in npcs:
+		var saved: Variant = snapshot.get(npc.npc_id)
+		if not saved is Dictionary:
+			continue
+		npc.trust = clampf(float(saved.get("trust", npc.trust)), 0.0, 100.0)
+		npc.loyalty = clampf(float(saved.get("loyalty", npc.loyalty)), 0.0, 100.0)
+		npc.grudge = clampf(float(saved.get("grudge", npc.grudge)), 0.0, 100.0)
+		npc.suspicion = clampf(float(saved.get("suspicion", npc.suspicion)), 0.0, 100.0)
+		var saved_position: Variant = saved.get("position", [])
+		if saved_position is Array and saved_position.size() == 3:
+			npc.global_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
 
 
 func _on_quality_changed(tier_name: String, frame_time_ms: float, memory_mb: float) -> void:
