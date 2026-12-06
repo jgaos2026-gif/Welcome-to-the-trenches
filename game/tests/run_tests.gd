@@ -25,6 +25,19 @@ func _run_all() -> void:
 		_check(instance.get_node_or_null("Player") != null, "runtime scene creates the player")
 		_check(instance.get_node_or_null("LittleVillage_26thStreet") != null, "runtime scene builds the neighborhood")
 		_check(instance.get_node_or_null("MobilePerformanceGovernor") != null, "runtime scene starts the mobile governor")
+		var district = instance.get_node_or_null("LittleVillage_26thStreet")
+		if district != null:
+			district.set_time_of_day(0.0)
+			var night_energy: float = district.sun_light.light_energy
+			district.set_time_of_day(12.0)
+			var day_energy: float = district.sun_light.light_energy
+			_check(day_energy > night_energy, "world lighting transitions from night to daytime")
+		else:
+			_check(false, "district exposes the day/night lighting controller")
+		var boot_events: Array = instance.integrity.ledger
+		var boot_payload: Dictionary = JSON.parse_string(str(boot_events[0].get("payload_json", "{}"))) if not boot_events.is_empty() else {}
+		_check(boot_payload.get("year", 0) == 2015, "native world boot is stamped with the canonical 2015 setting")
+		_check(instance.get("world_minutes") == 570.0, "new game begins at 09:30 local game time")
 		var residents: Array = instance.get("npcs")
 		if not residents.is_empty():
 			var resident = residents[0]
