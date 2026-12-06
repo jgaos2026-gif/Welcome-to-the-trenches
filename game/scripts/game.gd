@@ -252,9 +252,29 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
 	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
 	var previous_step := mission_step
-	mission_step = MissionFlow.advance(mission_step, npc.npc_id)
-	if mission_step != previous_step:
-		integrity.record("MISSION_STEP", {"from":previous_step,"to":mission_step,"npc":npc.npc_id})
+	var proposed_step: int = MissionFlow.advance(previous_step, npc.npc_id)
+	if proposed_step != previous_step:
+		var mission_before := {"step":previous_step,"complete":mission_complete}
+		var mission_after := {"step":proposed_step,"complete":MissionFlow.is_complete(proposed_step)}
+		var mission_pre_hash := bct_gate.hash_state(mission_before)
+		var mission_post_hash := bct_gate.hash_state(mission_after)
+		var mission_gate: Dictionary = bct_gate.assess_transition(
+			"MISSION_ADVANCE",
+			"EXECUTION",
+			"GOVERNANCE",
+			TrenchesBCTGate.RiskTier.T2,
+			["NPC_INTERACTION:" + npc.npc_id, "CHOICE_EVENT:" + str(entry.get("sequence", -1)), "MISSION_PRE:" + mission_pre_hash, "MISSION_POST:" + mission_post_hash],
+			["PLAYER_SESSION"],
+			mission_pre_hash,
+			mission_post_hash,
+			active_character
+		)
+		if bct_gate.verify_local_record(mission_gate):
+			integrity.record("BCT_STAGE_TRANSITION", mission_gate)
+			mission_step = proposed_step
+			integrity.record("MISSION_STEP", {"from":previous_step,"to":mission_step,"npc":npc.npc_id})
+		else:
+			integrity.record("EVENT_QUARANTINED", mission_gate)
 	if MissionFlow.is_complete(mission_step) and not mission_complete:
 		var reward_before := {"mission_step":mission_step,"cash":money[active_character]}
 		var reward_after := {"mission_step":mission_step,"cash":money[active_character] + 35.0}
