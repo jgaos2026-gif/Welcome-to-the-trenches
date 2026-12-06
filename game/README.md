@@ -1,6 +1,6 @@
 # Welcome to the Trenches — Native Godot Edition
 
-**JGA Enterprises | Chicago 1998 | Little Village / West 26th Street**
+**JGA Enterprises | Chicago, Summer 2015 | Little Village / West 26th Street**
 
 This folder is the new native 3D Android game track. The browser prototype and C# domain foundation remain preserved beside it.
 
@@ -8,13 +8,14 @@ This folder is the new native 3D Android game track. The browser prototype and C
 
 The repository README and docs/GAME_DESIGN.md, docs/ARCHITECTURE.md, docs/NPC_COGNITION.md, docs/MEMORY_AND_STREAMING.md, docs/ROADMAP.md, and docs/VALIDATION_AND_CLAIMS.md are the primary design references. They establish a persistent neighborhood life simulator, Little Village and the 26th Street corridor, independent Reputation/Fear gauges, NPC Trust/Grudge/Loyalty/Suspicion, a lightweight AVA-Lite cognition model, and evidence-bound state changes.
 
-**Timeline discrepancy:** the earlier browser prototype contains a June 2015 clock, while the repository's current README and game design specify Chicago 1998. This native track follows the current design documents' 1998 setting. The discrepancy is recorded rather than silently blending both timelines.
+**Canonical timeline:** Chicago, Summer 2015. The native runtime, game design, and project overview use the same setting.
 
 ## Current native slice
 
 - Procedural 3D Little Village street block, storefronts, sidewalks, road markings, arch, trees, and streetlights.
 - Third-person CharacterBody3D controller with physical collision and camera follow.
 - Four named residents plus an interactable payphone.
+- Twenty hidden Little Village keepsakes with one-time discovery rewards, persistent IDs, and a full-set bonus.
 - Individual NPC trust, loyalty, grudge, and suspicion values with deterministic reaction rules.
 - Drivable VehicleBody3D sedan with VehicleWheel3D suspension/steering nodes, collision shape, throttle, braking, fuel, and trunk-capacity data.
 - Introductory payphone → Rosa → Mr. Johnson → Rosa story path with a bounded reward.
@@ -55,6 +56,7 @@ Android export is automated by .github/workflows/android-godot.yml. The workflow
 - No final authored character, vehicle, building, animation, voice, music, or cinematic art assets. The first 3D district is procedural greybox/stylized geometry.
 - No full open city, streaming district graph, interiors, traffic simulation, pedestrians at scale, or autonomous daily schedules.
 - No combat, weapons, police/EMS career gameplay, jail system, multiplayer, or full career branches in this native slice.
+- The twenty Easter egg objects are a first collectible pass, not a complete side-quest or collectible archive system.
 - No production asset pipeline, professional animation, lip sync, or cinematic cutscenes.
 - No production SB688/SB689 integration, independent verifier, external anchor, TES normal-form computation, mathematical braid-generator mapping, digital signature, or certified BCT deployment. The local gate is a BCT-informed game policy prototype, not proof of BCT, and LOCAL_VERIFIED is not a formal certification.
 - No physical Android installation, target-device performance, thermal, battery, controller, accessibility, or long-session test has yet been recorded. The governor currently reacts to frame-time and process-memory measurements only.
