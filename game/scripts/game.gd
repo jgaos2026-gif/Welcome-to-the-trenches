@@ -1,0 +1,254 @@
+extends Node3D
+
+const WorldScript = preload("res://scripts/world_builder.gd")
+const PlayerScript = preload("res://scripts/player_controller.gd")
+const NPCScript = preload("res://scripts/npc_agent.gd")
+const VehicleScript = preload("res://scripts/vehicle_controller.gd")
+const HUDScript = preload("res://scripts/mobile_hud.gd")
+const IntegrityScript = preload("res://scripts/save_integrity.gd")
+
+var world: Node3D
+var player: CharacterBody3D
+var hud: CanvasLayer
+var vehicle: VehicleBody3D
+var npcs: Array[Node3D] = []
+var integrity: RefCounted
+var active_character := "Marcus"
+var money := {"Marcus": 15.0, "Renee": 22.0}
+var reputation := {"Marcus": 0.0, "Renee": 0.0}
+var fear := {"Marcus": 0.0, "Renee": 0.0}
+var energy := {"Marcus": 100.0, "Renee": 100.0}
+var inventory := {"Marcus": [], "Renee": []}
+var mission_step := 0
+var mission_complete := false
+var nearby: Node3D
+var play_time := 0.0
+var driving := false
+var drive_input := Vector2.ZERO
+
+const MISSION_TEXT := [
+	"Find the payphone on 26th Street.",
+	"Talk to Rosa at the taqueria.",
+	"Check in with Mr. Johnson.",
+	"Return to Rosa and hear what the neighborhood needs.",
+	"First day complete. Explore, work, and build your name."
+]
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color(0.06, 0.08, 0.08))
+	integrity = IntegrityScript.new()
+	world = WorldScript.new()
+	world.name = "LittleVillage_26thStreet"
+	add_child(world)
+	player = PlayerScript.new()
+	player.position = Vector3(0, 0.15, 2.5)
+	add_child(player)
+	for data in world.npc_spawns:
+		var npc = NPCScript.new()
+		npc.configure(data, player)
+		world.add_child(npc)
+		npcs.append(npc)
+	vehicle = VehicleScript.new()
+	vehicle.position = world.vehicle_spawn
+	world.add_child(vehicle)
+	hud = HUDScript.new()
+	add_child(hud)
+	hud.move_changed.connect(_on_move)
+	hud.interact_pressed.connect(_interact)
+	hud.switch_pressed.connect(_switch_character)
+	hud.pause_pressed.connect(_save_game)
+	_load_game()
+	_update_hud()
+	integrity.record("WORLD_BOOT", {"district":"Little Village","street":"West 26th Street","year":1998})
+	_show_intro()
+
+func _process(delta: float) -> void:
+	play_time += delta
+	_find_nearby()
+	if driving and is_instance_valid(vehicle):
+		var throttle := 0.0
+		var steering := 0.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): throttle += 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): throttle -= 0.7
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): steering -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): steering += 1.0
+		vehicle.drive(throttle, steering, Input.is_key_pressed(KEY_SPACE))
+		drive_input = Vector2(steering, throttle)
+	else:
+		vehicle.drive(0.0, 0.0, true)
+	if Input.is_key_pressed(KEY_ESCAPE):
+		_save_game()
+
+func _physics_process(_delta: float) -> void:
+	if not driving:
+		player.set_controls(hud.move_vector)
+	_update_hud()
+
+func _on_move(value: Vector2) -> void:
+	if driving:
+		drive_input = value
+		vehicle.drive(value.y * -1.0, value.x, false)
+	else:
+		player.set_controls(value)
+
+func _find_nearby() -> void:
+	nearby = null
+	var origin := vehicle.global_position if driving else player.global_position
+	var best := 3.3
+	if driving:
+		if origin.distance_to(player.global_position) < best: best = origin.distance_to(player.global_position)
+	for npc in npcs:
+		var d: float = origin.distance_to(npc.global_position)
+		if d < best:
+			best = d
+			nearby = npc
+	if not driving and origin.distance_to(vehicle.global_position) < best:
+		best = origin.distance_to(vehicle.global_position)
+		nearby = vehicle
+	if driving and origin.distance_to(player.global_position) < 4.0:
+		nearby = player
+
+func _interact() -> void:
+	if driving:
+		_exit_vehicle()
+		return
+	if nearby == null:
+		_show_toast("Move closer to a person, vehicle, or location.")
+		return
+	if nearby == vehicle:
+		_enter_vehicle()
+	elif nearby == player:
+		return
+	else:
+		_talk_to(nearby)
+
+func _talk_to(npc: Node3D) -> void:
+	var id: String = npc.npc_id
+	var speaker: String = npc.display_name
+	var line := "The block has a long memory. What brings you around?"
+	if id == "rosa": line = "I'm Rosa. Everybody comes through here eventually. You new around 26th Street?"
+	elif id == "johnson": line = "I have watched this neighborhood change for decades. People still make the place."
+	elif id == "tony": line = "Cars don't fix themselves. You need work, you come see me."
+	elif id == "nia": line = "I'm putting together a neighborhood mural. Everybody's got a story."
+	var choices: Array[Dictionary] = [
+		{"id":"kind","label":"Be respectful"},
+		{"id":"neutral","label":"Keep it casual"},
+		{"id":"aggressive","label":"Come on strong"}
+	]
+	hud.show_dialogue(speaker, line, choices, func(choice: String): _resolve_dialogue(npc, choice))
+
+func _resolve_dialogue(npc: Node3D, choice: String) -> void:
+	var payload := {"character":active_character,"npc":npc.npc_id,"choice":choice,"mission_step":mission_step}
+	# OBSERVED -> VERIFY -> VALIDATE -> CERTIFY -> COMMIT. This local gate is a prototype, not an SB688 certification.
+	var candidate_ok := npc != null and choice in ["kind", "neutral", "aggressive"] and money[active_character] >= 0.0
+	if not candidate_ok:
+		integrity.record("EVENT_QUARANTINED", payload)
+		_show_toast("Choice held: validation failed.")
+		return
+	var npc_before := {"trust":npc.trust,"grudge":npc.grudge,"loyalty":npc.loyalty,"suspicion":npc.suspicion}
+	npc.react_to_choice(choice)
+	var entry := integrity.record("NPC_CHOICE_COMMITTED", payload)
+	if not integrity.verify_chain():
+		npc.trust = npc_before["trust"]
+		npc.grudge = npc_before["grudge"]
+		npc.loyalty = npc_before["loyalty"]
+		npc.suspicion = npc_before["suspicion"]
+		integrity.record("ROLLBACK", {"failed_sequence":entry["sequence"]})
+		_show_toast("Integrity check failed. Choice rolled back.")
+		return
+	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
+	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
+	if mission_step == 1 and npc.npc_id == "rosa":
+		mission_step = 2
+	elif mission_step == 2 and npc.npc_id == "johnson":
+		mission_step = 3
+	elif mission_step == 3 and npc.npc_id == "rosa":
+		mission_step = 4
+		mission_complete = true
+		money[active_character] += 35.0
+		energy[active_character] = maxf(0.0, energy[active_character] - 4.0)
+		integrity.record("MISSION_REWARD", {"character":active_character,"cash":35.0})
+	_show_toast("Neighborhood remembers. Choice committed.")
+	_save_game()
+	_update_hud()
+
+func _enter_vehicle() -> void:
+	if vehicle.fuel_percent <= 0.0:
+		_show_toast("The tank is empty. Find fuel before driving.")
+		return
+	driving = true
+	player.enter_vehicle(vehicle)
+	integrity.record("VEHICLE_ENTER", {"vehicle":vehicle.display_name})
+	_show_toast("Driving. WASD / arrows or touch stick. INTERACT to exit.")
+
+func _exit_vehicle() -> void:
+	driving = false
+	player.exit_vehicle()
+	vehicle.drive(0.0, 0.0, true)
+	integrity.record("VEHICLE_EXIT", {"vehicle":vehicle.display_name})
+	_show_toast("Back on foot.")
+
+func _switch_character() -> void:
+	if driving:
+		_show_toast("Park and exit before switching.")
+		return
+	active_character = "Renee" if active_character == "Marcus" else "Marcus"
+	player.position += Vector3(0.8, 0, 0.8)
+	integrity.record("CHARACTER_SWITCH", {"active":active_character})
+	_show_toast(active_character + " is now active.")
+	_update_hud()
+	_save_game()
+
+func _show_intro() -> void:
+	hud.show_dialogue("WELCOME TO THE TRENCHES", "Chicago, 1998. Little Village. A new day on West 26th Street. Your choices shape relationships, opportunity, and the life you build here.", [{"id":"start","label":"Let's go"}], func(_choice: String): hud.hide_dialogue())
+
+func _update_hud() -> void:
+	if not is_instance_valid(hud): return
+	hud.set_status(active_character, money[active_character], reputation[active_character], fear[active_character], energy[active_character])
+	hud.set_mission(MISSION_TEXT[mission_step])
+	if is_instance_valid(vehicle):
+		hud.interact_button.text = "EXIT" if driving else "INTERACT"
+
+func _save_game() -> void:
+	var state := {
+		"active_character":active_character,
+		"money":money,
+		"reputation":reputation,
+		"fear":fear,
+		"energy":energy,
+		"inventory":inventory,
+		"mission_step":mission_step,
+		"mission_complete":mission_complete,
+		"player_position":[player.global_position.x, player.global_position.y, player.global_position.z],
+		"vehicle_position":[vehicle.global_position.x, vehicle.global_position.y, vehicle.global_position.z],
+		"vehicle_fuel":vehicle.fuel_percent
+	}
+	var ok: bool = integrity.save_state(state)
+	_show_toast("Game saved." if ok else "Save failed. Storage unavailable.")
+	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
+
+func _load_game() -> void:
+	var state: Dictionary = integrity.load_state()
+	if state.is_empty(): return
+	active_character = str(state.get("active_character", "Marcus"))
+	money = state.get("money", money)
+	reputation = state.get("reputation", reputation)
+	fear = state.get("fear", fear)
+	energy = state.get("energy", energy)
+	inventory = state.get("inventory", inventory)
+	mission_step = clampi(int(state.get("mission_step", 0)), 0, 4)
+	mission_complete = bool(state.get("mission_complete", false))
+	var pp: Array = state.get("player_position", [0.0, 0.15, 2.5])
+	player.position = Vector3(pp[0], pp[1], pp[2])
+	var vp: Array = state.get("vehicle_position", [5.0, 0.15, 4.0])
+	vehicle.position = Vector3(vp[0], vp[1], vp[2])
+	vehicle.fuel_percent = float(state.get("vehicle_fuel", 82.0))
+	if state.get("integrity_error", false):
+		_show_toast("Save integrity conflict. New session started.")
+
+func _show_toast(message: String) -> void:
+	hud.mission_label.text = "NOTICE  " + message
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
