@@ -67,6 +67,9 @@ jobs:
           test -s game/build/WelcomeToTheTrenches.apk
           file game/build/WelcomeToTheTrenches.apk
           unzip -t game/build/WelcomeToTheTrenches.apk
+          /usr/lib/android-sdk/build-tools/34.0.0/apksigner verify --verbose --print-certs game/build/WelcomeToTheTrenches.apk
+          /usr/lib/android-sdk/build-tools/34.0.0/zipalign -c -v 4 game/build/WelcomeToTheTrenches.apk
+          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging game/build/WelcomeToTheTrenches.apk | grep -F "package: name='com.jgaenterprises.welcometotrenches'"
           sha256sum game/build/WelcomeToTheTrenches.apk > artifacts/SHA256SUMS.txt
           cp game/build/WelcomeToTheTrenches.apk artifacts/
 
