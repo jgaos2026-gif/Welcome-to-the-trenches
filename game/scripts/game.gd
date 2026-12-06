@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		vehicle.drive(throttle, steering, Input.is_key_pressed(KEY_SPACE))
 	else:
 		vehicle.drive(0.0, 0.0, true)
-	if Input.is_key_pressed(KEY_ESCAPE):
+	if Input.is_action_just_pressed("ui_cancel"):
 		_save_game()
 
 func _physics_process(_delta: float) -> void:
@@ -370,5 +370,5 @@ func _show_toast(message: String) -> void:
 	hud.mission_label.text = "NOTICE  " + message
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		_save_game()
