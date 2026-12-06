@@ -1,0 +1,71 @@
+extends RefCounted
+class_name TrenchesSaveIntegrity
+
+const SAVE_PATH := "user://trenches_chicago_save.json"
+var ledger: Array[Dictionary] = []
+var last_hash := "GENESIS"
+
+func record(event_type: String, payload: Dictionary) -> Dictionary:
+	var canonical := JSON.stringify(payload, "", true, true)
+	var material := last_hash + "|" + event_type + "|" + canonical
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(material.to_utf8_buffer())
+	var digest := ctx.finish().hex_encode()
+	var entry := {
+		"sequence": ledger.size() + 1,
+		"type": event_type,
+		"payload": payload.duplicate(true),
+		"previous_hash": last_hash,
+		"hash": digest
+	}
+	ledger.append(entry)
+	last_hash = digest
+	return entry
+
+func verify_chain() -> bool:
+	var previous := "GENESIS"
+	for i in range(ledger.size()):
+		var entry := ledger[i]
+		if entry.get("sequence") != i + 1 or entry.get("previous_hash") != previous:
+			return false
+		var material := previous + "|" + str(entry.get("type")) + "|" + JSON.stringify(entry.get("payload", {}), "", true, true)
+		var ctx := HashingContext.new()
+		ctx.start(HashingContext.HASH_SHA256)
+		ctx.update(material.to_utf8_buffer())
+		var digest := ctx.finish().hex_encode()
+		if digest != entry.get("hash"):
+			return false
+		previous = digest
+	return true
+
+func save_state(state: Dictionary) -> bool:
+	var envelope := {"schema": 1, "state": state, "ledger": ledger, "head": last_hash}
+	var temp := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(envelope, "\t"))
+	file.flush()
+	file.close()
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(SAVE_PATH))
+	return err == OK
+
+func load_state() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH): return {}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null: return {}
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY: return {}
+	if int(parsed.get("schema", 0)) != 1: return {}
+	var entries = parsed.get("ledger", [])
+	ledger.clear()
+	for item in entries:
+		ledger.append(item)
+	last_hash = str(parsed.get("head", "GENESIS"))
+	if not verify_chain():
+		ledger.clear()
+		last_hash = "GENESIS"
+		return {"integrity_error": true}
+	return parsed.get("state", {})
