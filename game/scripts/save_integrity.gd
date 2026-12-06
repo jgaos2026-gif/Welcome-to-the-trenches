@@ -37,7 +37,7 @@ func verify_chain() -> bool:
 		if digest != entry.get("hash"):
 			return false
 		previous = digest
-	return true
+	return previous == last_hash
 
 func save_state(state: Dictionary) -> bool:
 	var envelope := {"schema": 1, "state": state, "ledger": ledger, "head": last_hash}
