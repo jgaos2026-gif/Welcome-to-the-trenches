@@ -19,6 +19,7 @@ var dialogue_panel: PanelContainer
 var dialogue_label: Label
 var choice_box: HBoxContainer
 var dialog_callback: Callable
+var stick_control: Control
 
 func _ready() -> void:
 	layer = 10
@@ -41,6 +42,7 @@ func _build_ui() -> void:
 	mission_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.85))
 	root.add_child(mission_label)
 	var stick := Control.new()
+	stick_control = stick
 	stick.name = "VirtualStick"
 	stick.position = Vector2(28, 500)
 	stick.size = Vector2(170, 170)
@@ -114,7 +116,7 @@ func _on_stick_input(event: InputEvent) -> void:
 			joy_touch = -1
 			move_vector = Vector2.ZERO
 			move_changed.emit(move_vector)
-			get_node("Control/VirtualStick").queue_redraw()
+			stick_control.queue_redraw()
 	elif event is InputEventScreenDrag and event.index == joy_touch:
 		_update_stick(event.position)
 
