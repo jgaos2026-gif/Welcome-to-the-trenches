@@ -47,10 +47,21 @@ func save_state(state: Dictionary) -> bool:
 	file.store_string(JSON.stringify(envelope, "\t"))
 	file.flush()
 	file.close()
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(SAVE_PATH))
-	return err == OK
+	var destination := ProjectSettings.globalize_path(SAVE_PATH)
+	var temporary := ProjectSettings.globalize_path(temp)
+	var backup := destination + ".bak"
+	if FileAccess.file_exists(backup): DirAccess.remove_absolute(backup)
+	if FileAccess.file_exists(destination):
+		var backup_err := DirAccess.rename_absolute(destination, backup)
+		if backup_err != OK:
+			DirAccess.remove_absolute(temporary)
+			return false
+	var err := DirAccess.rename_absolute(temporary, destination)
+	if err != OK:
+		if FileAccess.file_exists(backup): DirAccess.rename_absolute(backup, destination)
+		return false
+	if FileAccess.file_exists(backup): DirAccess.remove_absolute(backup)
+	return true
 
 func load_state() -> Dictionary:
 	if not FileAccess.file_exists(SAVE_PATH): return {}
