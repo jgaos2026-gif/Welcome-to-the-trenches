@@ -8,6 +8,7 @@ enum QualityTier { PERFORMANCE, BALANCED, HIGH }
 var current_tier := QualityTier.BALANCED
 var frame_time_ema_ms := 16.7
 var sample_clock := 0.0
+var recovery_clock := 0.0
 var last_memory_mb := 0.0
 var thermal_telemetry := "UNAVAILABLE"
 var battery_telemetry := "UNAVAILABLE"
@@ -32,13 +33,23 @@ func _process(delta: float) -> void:
 	sample_clock = 0.0
 	last_memory_mb = float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0
 	var candidate := classify(frame_time_ema_ms, last_memory_mb)
-	if candidate != current_tier:
-		# Candidate quality changes are bounded by measured frame time and process memory.
-		if candidate >= QualityTier.PERFORMANCE and frame_time_ema_ms < 24.0 and last_memory_mb < 600.0:
-			return
+	if candidate < current_tier:
+		# Degrade immediately when measured frame time or memory crosses a hard limit.
+		recovery_clock = 0.0
 		current_tier = candidate
 		_apply_tier(current_tier)
 		quality_changed.emit(_tier_name(current_tier), frame_time_ema_ms, last_memory_mb)
+	elif candidate > current_tier:
+		# Require sustained headroom before restoring expensive rendering quality.
+		if frame_time_ema_ms < 17.5 and last_memory_mb < 380.0:
+			recovery_clock += 2.0
+		else:
+			recovery_clock = 0.0
+		if recovery_clock >= 10.0:
+			recovery_clock = 0.0
+			current_tier = candidate
+			_apply_tier(current_tier)
+			quality_changed.emit(_tier_name(current_tier), frame_time_ema_ms, last_memory_mb)
 
 func _apply_tier(tier: int) -> void:
 	match tier:
