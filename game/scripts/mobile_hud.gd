@@ -150,7 +150,7 @@ func _update_stick(point: Vector2) -> void:
 	var local := point - Vector2(85, 85)
 	move_vector = (local / 55.0).limit_length(1.0)
 	move_changed.emit(move_vector)
-	get_node("Control/VirtualStick").queue_redraw()
+	stick_control.queue_redraw()
 
 func set_status(name: String, cash: float, reputation: float, fear: float, energy: float) -> void:
 	status_label.text = "%s   $%d   REP %d   FEAR %d   ENERGY %d" % [name.to_upper(), int(cash), int(reputation), int(fear), int(energy)]
