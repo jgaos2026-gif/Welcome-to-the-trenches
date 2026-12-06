@@ -23,4 +23,3 @@ environment/defaults/default_clear_color=Color(0.055, 0.075, 0.075, 1)
 3d/default_gravity=9.8
 3d/physics_engine="GodotPhysics3D"
 
-[application/config]
