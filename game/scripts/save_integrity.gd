@@ -39,8 +39,16 @@ func verify_chain() -> bool:
 		previous = digest
 	return previous == last_hash
 
+func _hash_text(value: String) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(value.to_utf8_buffer())
+	return ctx.finish().hex_encode()
+
 func save_state(state: Dictionary) -> bool:
-	var envelope := {"schema": 1, "state": state, "ledger": ledger, "head": last_hash}
+	var state_hash := _hash_text(JSON.stringify(state, "", true, true))
+	record("STATE_SNAPSHOT", {"state_hash":state_hash})
+	var envelope := {"schema": 1, "state": state, "state_hash": state_hash, "ledger": ledger, "head": last_hash}
 	var temp := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null: return false
@@ -79,4 +87,14 @@ func load_state() -> Dictionary:
 		ledger.clear()
 		last_hash = "GENESIS"
 		return {"integrity_error": true}
-	return parsed.get("state", {})
+	var restored_state: Dictionary = parsed.get("state", {})
+	var actual_state_hash := _hash_text(JSON.stringify(restored_state, "", true, true))
+	var expected_state_hash := str(parsed.get("state_hash", ""))
+	var ledger_state_hash := ""
+	if not ledger.is_empty() and ledger[-1].get("type") == "STATE_SNAPSHOT":
+		ledger_state_hash = str(ledger[-1].get("payload", {}).get("state_hash", ""))
+	if actual_state_hash != expected_state_hash or actual_state_hash != ledger_state_hash:
+		ledger.clear()
+		last_hash = "GENESIS"
+		return {"integrity_error": true}
+	return restored_state
