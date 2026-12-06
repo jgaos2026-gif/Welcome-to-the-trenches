@@ -6,7 +6,7 @@ This document is an expansion backlog, not a claim that every system is already 
 
 ## 20 gameplay expansion ideas
 
-1. **Living 2015 neighborhood clock:** morning, school release, rush hour, evening storefronts, late-night quiet, weather and seasonal light. NPC schedules use deterministic catch-up while distant.
+1. **Living 2015 neighborhood clock:** morning, school release, rush hour, evening storefronts, late-night quiet, weather and seasonal light. A persistent 24-hour clock and dynamic day/night lighting are now implemented; NPC schedules and deterministic catch-up remain future work.
 2. **Full Little Village block interiors:** enter the taqueria, corner store, laundromat, gym, garage, community center and selected homes. Each interior has a purpose and a short interaction loop.
 3. **Repeatable honest work:** delivery shifts, kitchen prep, shop stock, cleanup, moving help and mechanic apprentice jobs with time, skill, payout and failure rules.
 4. **Business ownership:** buy into a small storefront, manage stock, rent, repairs, staff schedules and customer reputation. Business money stays separate from pocket cash.
