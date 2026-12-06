@@ -32,8 +32,19 @@ func _test_integrity_tamper() -> void:
 	_check(not integrity.verify_chain(), "modified event payload is detected")
 
 func _test_mission_sequence_contract() -> void:
-	var sequence := [1, 2, 3, 4]
-	_check(sequence[0] == 1 and sequence[1] == 2 and sequence[2] == 3 and sequence[3] == 4, "intro mission progression is ordered")
+	var flow = load("res://scripts/mission_flow.gd")
+	var step := 0
+	step = flow.advance(step, "tony")
+	_check(step == 0, "unrelated NPC cannot advance the mission")
+	step = flow.advance(step, "payphone")
+	_check(step == 1, "payphone advances the opening objective")
+	step = flow.advance(step, "rosa")
+	_check(step == 2, "Rosa advances the second objective")
+	step = flow.advance(step, "johnson")
+	_check(step == 3, "Mr Johnson advances the third objective")
+	step = flow.advance(step, "rosa")
+	_check(flow.is_complete(step), "returning to Rosa completes the first-day mission")
+	_check(flow.advance(step, "rosa") == step, "completed mission cannot advance beyond its terminal state")
 
 func _test_relationship_bounds() -> void:
 	var npc = load("res://scripts/npc_agent.gd").new()
