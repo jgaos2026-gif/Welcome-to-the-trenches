@@ -8,6 +8,7 @@ const HUDScript = preload("res://scripts/mobile_hud.gd")
 const IntegrityScript = preload("res://scripts/save_integrity.gd")
 const MissionFlow = preload("res://scripts/mission_flow.gd")
 const GovernorScript = preload("res://scripts/mobile_governor.gd")
+const BCTGateScript = preload("res://scripts/bct_gate.gd")
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -16,6 +17,7 @@ var vehicle: TrenchesVehicle
 var npcs: Array[TrenchesNPC] = []
 var integrity: TrenchesSaveIntegrity
 var governor: TrenchesMobileGovernor
+var bct_gate: TrenchesBCTGate
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
@@ -41,6 +43,7 @@ const MISSION_TEXT := [
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.06, 0.08, 0.08))
 	integrity = IntegrityScript.new()
+	bct_gate = BCTGateScript.new()
 	world = WorldScript.new()
 	world.name = "LittleVillage_26thStreet"
 	add_child(world)
@@ -159,14 +162,38 @@ func _talk_to(npc: TrenchesNPC) -> void:
 
 func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	var payload := {"character":active_character,"npc":npc.npc_id,"choice":choice,"mission_step":mission_step}
-	# OBSERVED -> VERIFY -> VALIDATE -> CERTIFY -> COMMIT. This local gate is a prototype, not an SB688 certification.
+	# OBSERVED -> PROPOSED -> LOCAL_VERIFY -> VALIDATE -> COMMIT. This is a local BCT-inspired gate, not formal BCT certification.
 	var candidate_ok: bool = npc != null and choice in ["kind", "neutral", "aggressive"] and money[active_character] >= 0.0
 	if not candidate_ok:
 		integrity.record("EVENT_QUARANTINED", payload)
 		_show_toast("Choice held: validation failed.")
 		return
 	var npc_before := {"trust":npc.trust,"grudge":npc.grudge,"loyalty":npc.loyalty,"suspicion":npc.suspicion}
+	var pre_state_hash := bct_gate.hash_state(npc_before)
 	if npc.npc_id != "payphone": npc.react_to_choice(choice)
+	var npc_after := {"trust":npc.trust,"grudge":npc.grudge,"loyalty":npc.loyalty,"suspicion":npc.suspicion}
+	var post_state_hash := bct_gate.hash_state(npc_after)
+	var input_hash := bct_gate.hash_state(payload)
+	var gate_record: Dictionary = bct_gate.assess_transition(
+		"NPC_CHOICE",
+		"EXECUTION",
+		"MEMORY",
+		TrenchesBCTGate.RiskTier.T2,
+		["PLAYER_INPUT:" + input_hash, "NPC_PRESTATE:" + pre_state_hash, "NPC_POSTSTATE:" + post_state_hash],
+		["PLAYER_SESSION"],
+		pre_state_hash,
+		post_state_hash,
+		active_character
+	)
+	if not bct_gate.verify_local_record(gate_record):
+		npc.trust = npc_before["trust"]
+		npc.grudge = npc_before["grudge"]
+		npc.loyalty = npc_before["loyalty"]
+		npc.suspicion = npc_before["suspicion"]
+		integrity.record("EVENT_QUARANTINED", gate_record)
+		_show_toast("Choice quarantined: evidence or policy gate failed.")
+		return
+	integrity.record("BCT_STAGE_TRANSITION", gate_record)
 	var entry: Dictionary = integrity.record("NPC_CHOICE_COMMITTED", payload)
 	if not integrity.verify_chain():
 		npc.trust = npc_before["trust"]
@@ -183,10 +210,29 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	if mission_step != previous_step:
 		integrity.record("MISSION_STEP", {"from":previous_step,"to":mission_step,"npc":npc.npc_id})
 	if MissionFlow.is_complete(mission_step) and not mission_complete:
-		mission_complete = true
-		money[active_character] += 35.0
-		energy[active_character] = maxf(0.0, energy[active_character] - 4.0)
-		integrity.record("MISSION_REWARD", {"character":active_character,"cash":35.0})
+		var reward_before := {"mission_step":mission_step,"cash":money[active_character]}
+		var reward_after := {"mission_step":mission_step,"cash":money[active_character] + 35.0}
+		var reward_pre_hash := bct_gate.hash_state(reward_before)
+		var reward_post_hash := bct_gate.hash_state(reward_after)
+		var reward_gate: Dictionary = bct_gate.assess_transition(
+			"MISSION_REWARD",
+			"EXECUTION",
+			"MEMORY",
+			TrenchesBCTGate.RiskTier.T3,
+			["MISSION_COMPLETE", "ROSA_RETURN", "CASH_BEFORE:" + reward_pre_hash, "CASH_AFTER:" + reward_post_hash],
+			["PLAYER_SESSION"],
+			reward_pre_hash,
+			reward_post_hash,
+			active_character
+		)
+		if bct_gate.verify_local_record(reward_gate):
+			integrity.record("BCT_STAGE_TRANSITION", reward_gate)
+			mission_complete = true
+			money[active_character] += 35.0
+			energy[active_character] = maxf(0.0, energy[active_character] - 4.0)
+			integrity.record("MISSION_REWARD", {"character":active_character,"cash":35.0})
+		else:
+			integrity.record("EVENT_QUARANTINED", reward_gate)
 	_show_toast("Neighborhood remembers. Choice committed.")
 	_save_game()
 	_update_hud()
