@@ -33,6 +33,7 @@ var nearby: Node3D
 var play_time := 0.0
 var world_minutes := 9.5 * 60.0
 var day_count := 1
+var last_lighting_minute := -1
 var driving := false
 var drive_input := Vector2.ZERO
 
@@ -51,6 +52,8 @@ func _ready() -> void:
 	world = WorldScript.new()
 	world.name = "LittleVillage_26thStreet"
 	add_child(world)
+	world.set_time_of_day(world_minutes / 60.0)
+	last_lighting_minute = int(world_minutes)
 	egg_manager = EggManagerScript.new()
 	egg_manager.name = "EasterEggManager"
 	add_child(egg_manager)
@@ -87,7 +90,10 @@ func _process(delta: float) -> void:
 	if world_minutes >= 1440.0:
 		world_minutes = fposmod(world_minutes, 1440.0)
 		day_count += 1
-	world.set_time_of_day(world_minutes / 60.0)
+	var minute_key := int(world_minutes)
+	if minute_key != last_lighting_minute:
+		world.set_time_of_day(world_minutes / 60.0)
+		last_lighting_minute = minute_key
 	_find_nearby()
 	if driving and is_instance_valid(vehicle):
 		var throttle := -drive_input.y
@@ -370,6 +376,7 @@ func _load_game() -> void:
 	world_minutes = fposmod(float(state.get("world_minutes", 570.0)), 1440.0)
 	day_count = maxi(1, int(state.get("day_count", 1)))
 	world.set_time_of_day(world_minutes / 60.0)
+	last_lighting_minute = int(world_minutes)
 	egg_manager.restore_discovered(state.get("easter_eggs", []))
 	_restore_npc_state(state.get("npc_state", {}))
 	if state.get("integrity_error", false):
