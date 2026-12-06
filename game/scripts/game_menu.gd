@@ -8,7 +8,7 @@ var inventory_button: Button
 var panel: PanelContainer
 var title_label: Label
 var body_label: RichTextLabel
-var map_canvas: Control
+var map_canvas: MapCanvas
 var active_view := ""
 var current_position := Vector3.ZERO
 var current_markers: Array[Dictionary] = []
