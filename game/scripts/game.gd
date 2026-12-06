@@ -288,6 +288,7 @@ func _discover_easter_egg(egg: Node3D) -> void:
 		egg_manager.restore_discovered(previous_ids)
 		integrity.record("EVENT_QUARANTINED", gate_record)
 		_show_toast("Keepsake reward quarantined. No money was issued.")
+		_save_game()
 		return
 	integrity.record("BCT_STAGE_TRANSITION", gate_record)
 	money[active_character] += reward + completion_bonus
