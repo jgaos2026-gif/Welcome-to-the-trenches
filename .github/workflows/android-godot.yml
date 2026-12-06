@@ -51,7 +51,7 @@ jobs:
           echo "Godot templates: $TEMPLATE_SOURCE"
           echo "Android SDK: /usr/lib/android-sdk"
           echo "Java SDK: /usr/lib/jvm/java-17-openjdk-amd64"
-          test -x /usr/lib/android-sdk/build-tools/33.0.2/aapt
+          test -x /usr/lib/android-sdk/build-tools/34.0.0/aapt
           test -x /usr/lib/jvm/java-17-openjdk-amd64/bin/java
           test -s "$HOME/.android/debug.keystore"
 
