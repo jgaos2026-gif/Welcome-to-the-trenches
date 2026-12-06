@@ -38,6 +38,7 @@ jobs:
           cp -a "$TEMPLATE_SOURCE/." "$TEMPLATE_DIR/"
           cp /root/.config/godot/editor_settings-4.4.tres "$HOME/.config/godot/editor_settings-4.4.tres"
           cp /root/debug.keystore "$HOME/.android/debug.keystore"
+          sdkmanager --sdk_root="/usr/lib/android-sdk" "build-tools;34.0.0" "platforms;android-34"
           sed -i "s|/root/debug.keystore|$HOME/.android/debug.keystore|g" "$HOME/.config/godot/editor_settings-4.4.tres"
           echo "Godot templates: $TEMPLATE_SOURCE"
           echo "Android SDK: /usr/lib/android-sdk"
