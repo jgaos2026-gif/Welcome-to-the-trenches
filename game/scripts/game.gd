@@ -31,6 +31,8 @@ var mission_step := 0
 var mission_complete := false
 var nearby: Node3D
 var play_time := 0.0
+var world_minutes := 9.5 * 60.0
+var day_count := 1
 var driving := false
 var drive_input := Vector2.ZERO
 
@@ -81,6 +83,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_time += delta
+	world_minutes += delta * 0.5
+	if world_minutes >= 1440.0:
+		world_minutes = fposmod(world_minutes, 1440.0)
+		day_count += 1
+	world.set_time_of_day(world_minutes / 60.0)
 	_find_nearby()
 	if driving and is_instance_valid(vehicle):
 		var throttle := -drive_input.y
@@ -300,9 +307,12 @@ func _show_intro() -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
 	hud.set_status(active_character, money[active_character], reputation[active_character], fear[active_character], energy[active_character])
-	hud.set_mission(MISSION_TEXT[mission_step])
+	var hour := int(world_minutes / 60.0) % 24
+	var minute := int(world_minutes) % 60
+	var secret_count := egg_manager.get_discovered_ids().size()
+	hud.set_mission("%s  |  DAY %d %02d:%02d  |  SECRETS %d/20" % [MISSION_TEXT[mission_step], day_count, hour, minute, secret_count])
 	if is_instance_valid(vehicle):
-		hud.interact_button.text = "EXIT" if driving else "INTERACT"
+		hud.interact_button.text = "EXIT" if driving else ("COLLECT" if nearby != null and nearby.has_meta("easter_egg_id") else "INTERACT")
 
 func _save_game() -> void:
 	var state := {
@@ -322,6 +332,8 @@ func _save_game() -> void:
 		"vehicle_body_condition":vehicle.body_condition,
 		"npc_state":_capture_npc_state(),
 		"world_time":play_time,
+		"world_minutes":world_minutes,
+		"day_count":day_count,
 		"easter_eggs":egg_manager.get_discovered_ids(),
 		"bct_gate_clock":bct_gate.logical_clock,
 		"bct_gate_head":bct_gate.previous_record_hash
@@ -355,6 +367,9 @@ func _load_game() -> void:
 	vehicle.engine_condition = clampf(float(state.get("vehicle_engine_condition", 94.0)), 0.0, 100.0)
 	vehicle.body_condition = clampf(float(state.get("vehicle_body_condition", 100.0)), 0.0, 100.0)
 	play_time = maxf(0.0, float(state.get("world_time", 0.0)))
+	world_minutes = fposmod(float(state.get("world_minutes", 570.0)), 1440.0)
+	day_count = maxi(1, int(state.get("day_count", 1)))
+	world.set_time_of_day(world_minutes / 60.0)
 	egg_manager.restore_discovered(state.get("easter_eggs", []))
 	_restore_npc_state(state.get("npc_state", {}))
 	if state.get("integrity_error", false):
