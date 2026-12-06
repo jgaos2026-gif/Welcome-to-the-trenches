@@ -11,6 +11,12 @@ This is a new Godot 4.4.1 native 3D implementation track. The browser prototype 
 5. Artifact upload for installation on the target Android phone.
 6. Physical-device install, controls, collision, vehicle, thermal, memory, and battery acceptance.
 
+## Latest source update
+
+- Source commit: `4fda9a8a1c7d5e496094edefec76d657cd457dcf`
+- Android package version: `0.3.0` (version code 3)
+- Automated Android export: pending for this source revision.
+
 ## Evidence boundary
 
 A successful GitHub Actions export proves that the configured project exported and the APK archive passed structural checks. It does not prove installation, runtime stability, graphics quality, performance, touch ergonomics, or device compatibility. Those require the actual Android device.
@@ -23,6 +29,9 @@ A successful GitHub Actions export proves that the configured project exported a
 - Four NPCs with individual trust, loyalty, grudge, and suspicion.
 - Introductory neighborhood mission with persistent consequences.
 - Touch joystick, interact/switch/save controls, and keyboard fallback.
+- Interactive district map with player position and landmark pins.
+- Inventory overlay displaying the active character's carried items.
+- Joystick redraw now uses its owned Control reference; direction and menu regression tests added.
 - Local save envelope with a SHA-256 chained event ledger.
 - Mobile GL Compatibility renderer.
 
