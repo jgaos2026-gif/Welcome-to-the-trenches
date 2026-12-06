@@ -72,7 +72,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p game/build
-          godot --headless --verbose --path game --export-debug "Android" game/build/WelcomeToTheTrenches.apk
+          godot --headless --verbose --path game --export-debug "Android" build/WelcomeToTheTrenches.apk
 
       - name: Verify APK package
         run: |
