@@ -19,7 +19,7 @@ var npcs: Array[TrenchesNPC] = []
 var integrity: TrenchesSaveIntegrity
 var governor: TrenchesMobileGovernor
 var bct_gate: TrenchesBCTGate
-var egg_manager: Node3D
+var egg_manager
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
