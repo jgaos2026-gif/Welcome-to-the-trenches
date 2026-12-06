@@ -43,6 +43,7 @@ jobs:
           ANDROID_HOME_DETECTED="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/root/android-sdk}}"
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
           [resource]
           config_version = 5
           export/android/java_sdk_path = "$JAVA_HOME_DETECTED"
