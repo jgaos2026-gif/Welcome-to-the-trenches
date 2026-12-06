@@ -14,7 +14,7 @@ func _run_all() -> void:
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
 	_test_mobile_governor()
-	await _test_easter_egg_manager()
+	_test_easter_egg_manager()
 	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
@@ -150,6 +150,7 @@ func _test_mobile_governor() -> void:
 	_check(governor.classify(26.0, 700.0) == governor.QualityTier.PERFORMANCE, "mobile governor selects performance tier under pressure")
 
 
+
 func _test_easter_egg_manager() -> void:
 	var manager_script = load("res://scripts/easter_egg_manager.gd")
 	_check(manager_script != null, "Easter egg manager script loads")
@@ -157,7 +158,6 @@ func _test_easter_egg_manager() -> void:
 		return
 	var manager = manager_script.new()
 	root.add_child(manager)
-	await process_frame
 	_check(manager.get_child_count() == 20, "twenty hidden neighborhood Easter eggs are created")
 	var first_egg: Node3D = manager.get_child(0)
 	var first_id := str(first_egg.get_meta("easter_egg_id"))
@@ -167,12 +167,10 @@ func _test_easter_egg_manager() -> void:
 	var saved_ids: Array = manager.get_discovered_ids()
 	var restored = manager_script.new()
 	root.add_child(restored)
-	await process_frame
 	restored.restore_discovered(saved_ids)
 	_check(restored.get_discovered_ids().size() == 1 and not restored.get_child(0).visible, "Easter egg discovery survives snapshot restoration")
 	manager.queue_free()
 	restored.queue_free()
-	await process_frame
 
 func _test_relationship_bounds() -> void:
 	var npc = load("res://scripts/npc_agent.gd").new()
