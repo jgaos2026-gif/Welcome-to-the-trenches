@@ -20,6 +20,7 @@ var dialogue_label: Label
 var choice_box: HBoxContainer
 var dialog_callback: Callable
 var stick_control: Control
+var save_button: Button
 
 func _ready() -> void:
 	layer = 10
@@ -54,8 +55,8 @@ func _build_ui() -> void:
 	interact_button.pressed.connect(func(): interact_pressed.emit())
 	switch_button = _make_button(root, "SWITCH", Vector2(-176, -42), Vector2(148, 62), Color(0.20, 0.28, 0.25))
 	switch_button.pressed.connect(func(): switch_pressed.emit())
-	var pause := _make_button(root, "SAVE", Vector2(-94, 18), Vector2(78, 42), Color(0.16, 0.20, 0.19))
-	pause.pressed.connect(func(): pause_pressed.emit())
+	save_button = _make_button(root, "SAVE", Vector2(-94, 18), Vector2(78, 42), Color(0.16, 0.20, 0.19))
+	save_button.pressed.connect(func(): pause_pressed.emit())
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	dialogue_panel.position = Vector2(-280, -190)
@@ -98,6 +99,8 @@ func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
 	interact_button.position = Vector2(size.x - 170, size.y - 154)
 	switch_button.position = Vector2(size.x - 170, size.y - 78)
+	save_button.position = Vector2(size.x - 100, 18)
+	stick_control.position = Vector2(28, size.y - 190)
 	for child in get_children():
 		pass
 
