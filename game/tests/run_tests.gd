@@ -24,6 +24,17 @@ func _run_all() -> void:
 		_check(instance.get_node_or_null("Player") != null, "runtime scene creates the player")
 		_check(instance.get_node_or_null("LittleVillage_26thStreet") != null, "runtime scene builds the neighborhood")
 		_check(instance.get_node_or_null("MobilePerformanceGovernor") != null, "runtime scene starts the mobile governor")
+		var residents: Array = instance.get("npcs")
+		if not residents.is_empty():
+			var resident = residents[0]
+			var original_trust: float = resident.trust
+			var snapshot: Dictionary = instance.call("_capture_npc_state")
+			resident.trust = 1.0
+			instance.call("_restore_npc_state", snapshot)
+			_check(is_equal_approx(resident.trust, original_trust), "NPC relationship state restores from the persistent snapshot")
+			_check(snapshot.has(resident.npc_id), "NPC snapshot is keyed by stable resident ID")
+		else:
+			_check(false, "runtime scene provides residents for persistence validation")
 		instance.queue_free()
 		await process_frame
 	print("TRENCHES_TESTS checks=%d failures=%d" % [checks, failures])
