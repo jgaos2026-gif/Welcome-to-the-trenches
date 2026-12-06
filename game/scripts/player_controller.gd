@@ -53,6 +53,9 @@ func _physics_process(delta: float) -> void:
 		return
 	visible = true
 	var input_dir := move_input
+	if Input.get_connected_joypads().size() > 0:
+		var joy := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+		input_dir += joy
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): input_dir.y -= 1.0
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): input_dir.y += 1.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): input_dir.x -= 1.0
@@ -72,6 +75,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = -0.1
 	move_and_slide()
+	if Input.get_connected_joypads().size() > 0:
+		var right_x := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+		var right_y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		camera_pivot.rotation.y -= right_x * delta * 2.0
+		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - right_y * delta * 1.2, -0.65, 0.25)
 	if look_input.length() > 0.01:
 		camera_pivot.rotation.y -= look_input.x * delta * 2.2
 		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - look_input.y * delta, -0.65, 0.25)
