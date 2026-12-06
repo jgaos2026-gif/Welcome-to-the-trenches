@@ -4,6 +4,9 @@ var failures := 0
 var checks := 0
 
 func _initialize() -> void:
+	call_deferred("_run_all")
+
+func _run_all() -> void:
 	_test_scripts_load()
 	_test_integrity_chain()
 	_test_integrity_tamper()
@@ -11,6 +14,17 @@ func _initialize() -> void:
 	_test_mission_sequence_contract()
 	_test_relationship_bounds()
 	_test_mobile_governor()
+	var main_scene = load("res://scenes/main.tscn")
+	_check(main_scene != null, "main game scene resource loads")
+	if main_scene != null:
+		var instance = main_scene.instantiate()
+		root.add_child(instance)
+		await process_frame
+		_check(instance.get_node_or_null("Player") != null, "runtime scene creates the player")
+		_check(instance.get_node_or_null("LittleVillage_26thStreet") != null, "runtime scene builds the neighborhood")
+		_check(instance.get_node_or_null("MobilePerformanceGovernor") != null, "runtime scene starts the mobile governor")
+		instance.queue_free()
+		await process_frame
 	print("TRENCHES_TESTS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
