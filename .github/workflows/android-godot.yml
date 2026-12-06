@@ -17,6 +17,10 @@ concurrency:
 jobs:
   validate-and-export:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/lib/android-sdk
+      ANDROID_SDK_ROOT: /usr/lib/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     container:
       image: barichello/godot-ci:4.4.1
     steps:
@@ -64,7 +68,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p game/build
-          godot --headless --path game --export-debug "Android" game/build/WelcomeToTheTrenches.apk
+          godot --headless --verbose --path game --export-debug "Android" game/build/WelcomeToTheTrenches.apk
 
       - name: Verify APK package
         run: |
