@@ -38,7 +38,8 @@ This roadmap describes the active native Godot 4.4.1 Android track. Checked boxe
 - [ ] Implement a repeatable job loop with clear requirements, time cost, payout, and failure conditions.
 - [ ] Implement real purchase / sale transactions and inventory capacity rules.
 - [ ] Implement vehicle trunk storage, fuel purchase, repair, and persistence.
-- [ ] Add a complete day / night clock and NPC routines with deterministic catch-up.
+- [x] Add a persistent 24-hour game clock and dynamic day/night lighting cycle.
+- [ ] Add NPC routines with deterministic catch-up.
 - [ ] Add the full Summer 2015 neighborhood event calendar and period-appropriate ambient media.
 - [ ] Add mission branching and consequences beyond the opening errand.
 - [ ] Add sound effects, ambient neighborhood audio, and original music.
