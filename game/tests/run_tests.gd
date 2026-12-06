@@ -36,7 +36,9 @@ func _test_integrity_chain() -> void:
 func _test_integrity_tamper() -> void:
 	var integrity = load("res://scripts/save_integrity.gd").new()
 	integrity.record("CHOICE", {"cash":10})
-	integrity.ledger[0]["payload"]["cash"] = 999
+	var altered_payload: Dictionary = JSON.parse_string(integrity.ledger[0]["payload_json"])
+	altered_payload["cash"] = 999
+	integrity.ledger[0]["payload_json"] = JSON.stringify(altered_payload, "", true, true)
 	_check(not integrity.verify_chain(), "modified event payload is detected")
 	var head_only = load("res://scripts/save_integrity.gd").new()
 	head_only.last_hash = "FORGED_HEAD"
@@ -55,7 +57,9 @@ func _test_save_roundtrip() -> void:
 	var raw := FileAccess.open("user://trenches_chicago_save.json", FileAccess.READ)
 	var envelope: Dictionary = JSON.parse_string(raw.get_as_text())
 	raw.close()
-	envelope["state"]["cash"] = 999
+	var altered_state: Dictionary = JSON.parse_string(envelope["state_json"])
+	altered_state["cash"] = 999
+	envelope["state_json"] = JSON.stringify(altered_state, "", true, true)
 	var tamper_file := FileAccess.open("user://trenches_chicago_save.json", FileAccess.WRITE)
 	tamper_file.store_string(JSON.stringify(envelope))
 	tamper_file.close()
