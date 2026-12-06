@@ -18,6 +18,10 @@ var logical_clock := 0
 var previous_record_hash := "GENESIS"
 var records: Array[Dictionary] = []
 
+func restore_checkpoint(clock: int, head: String) -> void:
+	logical_clock = maxi(0, clock)
+	previous_record_hash = head if not head.is_empty() else "GENESIS"
+
 func hash_state(state: Dictionary) -> String:
 	var canonical := JSON.stringify(state, "", true, true)
 	var ctx := HashingContext.new()
@@ -56,9 +60,18 @@ func assess_transition(
 		participants.append("RECOVERY")
 	var record := {
 		"schema_version": 1,
+		"run_id": "LOCAL_GAME_SESSION",
+		"transaction_id": "TRENCHES-%06d" % logical_clock,
+		"retry_generation": 0,
 		"event_type": event_type,
+		"object_id": event_type,
+		"operation": event_type,
+		"read_set": ["PRE_STATE"],
+		"write_set": ["POST_STATE"],
+		"side_effect_class": "LOCAL_GAME_STATE",
 		"logical_clock": logical_clock,
 		"causal_parents": [previous_record_hash],
+		"strand_registry": CANONICAL_STRANDS.duplicate(),
 		"source_strand_id": source_strand,
 		"destination_strand_id": destination_strand,
 		"participating_strands": participants,
@@ -66,6 +79,7 @@ func assess_transition(
 		"braid_generator": "UNMAPPED",
 		"risk_tier": "T%d" % risk_tier,
 		"trust_state": "LOCAL_VERIFIED" if trust_state == TrustState.LOCAL_VERIFIED else "QUARANTINED",
+		"state_history": ["PROPOSED", "LOCAL_VERIFIED"] if trust_state == TrustState.LOCAL_VERIFIED else ["PROPOSED", "QUARANTINED"],
 		"actor_id": actor_id,
 		"actor_role": "PLAYER",
 		"policy_version": POLICY_VERSION,
