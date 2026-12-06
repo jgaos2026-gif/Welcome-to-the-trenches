@@ -32,7 +32,7 @@ func _build_visual() -> void:
 		var phone_mesh := BoxMesh.new()
 		phone_mesh.size = Vector3(0.42, 1.45, 0.32)
 		housing.mesh = phone_mesh
-		housing.position.y = 0.95
+		housing.position.y = 0.75
 		var phone_mat := StandardMaterial3D.new()
 		phone_mat.albedo_color = Color(0.72, 0.62, 0.38)
 		phone_mat.metallic = 0.45
