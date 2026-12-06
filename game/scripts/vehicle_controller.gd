@@ -55,8 +55,8 @@ func _build_car() -> void:
 			wheel.suspension_stiffness = 28.0
 			wheel.damping_compression = 0.45
 			wheel.damping_relaxation = 0.55
-			wheel.use_as_traction = z < 0
-			wheel.use_as_steering = absf(z) > 1.0
+			wheel.use_as_traction = z > 0
+			wheel.use_as_steering = z < 0
 			add_child(wheel)
 			var tire := MeshInstance3D.new()
 			var tire_mesh := CylinderMesh.new()
