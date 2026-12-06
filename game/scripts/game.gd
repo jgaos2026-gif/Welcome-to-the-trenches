@@ -9,6 +9,7 @@ const IntegrityScript = preload("res://scripts/save_integrity.gd")
 const MissionFlow = preload("res://scripts/mission_flow.gd")
 const GovernorScript = preload("res://scripts/mobile_governor.gd")
 const BCTGateScript = preload("res://scripts/bct_gate.gd")
+const EggManagerScript = preload("res://scripts/easter_egg_manager.gd")
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -18,6 +19,7 @@ var npcs: Array[TrenchesNPC] = []
 var integrity: TrenchesSaveIntegrity
 var governor: TrenchesMobileGovernor
 var bct_gate: TrenchesBCTGate
+var egg_manager: Node3D
 var active_character := "Marcus"
 var money := {"Marcus": 15.0, "Renee": 22.0}
 var reputation := {"Marcus": 0.0, "Renee": 0.0}
@@ -47,6 +49,9 @@ func _ready() -> void:
 	world = WorldScript.new()
 	world.name = "LittleVillage_26thStreet"
 	add_child(world)
+	egg_manager = EggManagerScript.new()
+	egg_manager.name = "EasterEggManager"
+	add_child(egg_manager)
 	player = PlayerScript.new()
 	player.position = Vector3(0, 0.15, 2.5)
 	add_child(player)
@@ -71,7 +76,7 @@ func _ready() -> void:
 	add_child(governor)
 	_load_game()
 	_update_hud()
-	integrity.record("WORLD_BOOT", {"district":"Little Village","street":"West 26th Street","year":1998})
+	integrity.record("WORLD_BOOT", {"district":"Little Village","street":"West 26th Street","year":2015})
 	_show_intro()
 
 func _process(delta: float) -> void:
@@ -120,6 +125,9 @@ func _find_nearby() -> void:
 		if d < best:
 			best = d
 			nearby = npc
+	var hidden_find: Node3D = egg_manager.find_nearby(origin, best)
+	if hidden_find != null:
+		nearby = hidden_find
 	if not driving and origin.distance_to(vehicle.global_position) < best:
 		best = origin.distance_to(vehicle.global_position)
 		nearby = vehicle
@@ -133,7 +141,9 @@ func _interact() -> void:
 	if nearby == null:
 		_show_toast("Move closer to a person, vehicle, or location.")
 		return
-	if nearby == vehicle:
+	if nearby.has_meta("easter_egg_id"):
+			_discover_easter_egg(nearby)
+	elif nearby == vehicle:
 		_enter_vehicle()
 	elif nearby == player:
 		return
@@ -237,6 +247,24 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	_save_game()
 	_update_hud()
 
+func _discover_easter_egg(egg: Node3D) -> void:
+	var result: Dictionary = egg_manager.discover(egg)
+	if result.is_empty():
+		return
+	var egg_id: String = str(result.get("id", ""))
+	var reward: float = float(result.get("reward", 5.0))
+	money[active_character] += reward
+	integrity.record("EASTER_EGG_FOUND", {"id":egg_id,"title":result.get("title", ""), "character":active_character,"reward":reward})
+	var found_count: int = int(result.get("found_count", 0))
+	if found_count == 20:
+		money[active_character] += 100.0
+		integrity.record("EASTER_EGG_SET_COMPLETE", {"set":"Little Village 2015","count":20,"bonus":100.0})
+		_show_toast("All 20 neighborhood secrets found. The block has a long memory. $100 bonus!")
+	else:
+		_show_toast("Hidden memory found: %s. +$%d (%d/20)" % [result.get("title", "Keepsake"), int(reward), found_count])
+	_save_game()
+	_update_hud()
+
 func _enter_vehicle() -> void:
 	if vehicle.fuel_percent <= 0.0:
 		_show_toast("The tank is empty. Find fuel before driving.")
@@ -267,7 +295,7 @@ func _switch_character() -> void:
 	_save_game()
 
 func _show_intro() -> void:
-	hud.show_dialogue("WELCOME TO THE TRENCHES", "Chicago, 1998. Little Village. A new day on West 26th Street. Your choices shape relationships, opportunity, and the life you build here.", [{"id":"start","label":"Let's go"}], func(_choice: String): hud.hide_dialogue())
+	hud.show_dialogue("WELCOME TO THE TRENCHES", "Chicago, Summer 2015. Little Village. A new day on West 26th Street. Your choices shape relationships, opportunity, and the life you build here.", [{"id":"start","label":"Let's go"}], func(_choice: String): hud.hide_dialogue())
 
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
@@ -294,6 +322,7 @@ func _save_game() -> void:
 		"vehicle_body_condition":vehicle.body_condition,
 		"npc_state":_capture_npc_state(),
 		"world_time":play_time,
+		"easter_eggs":egg_manager.get_discovered_ids(),
 		"bct_gate_clock":bct_gate.logical_clock,
 		"bct_gate_head":bct_gate.previous_record_hash
 	}
@@ -326,6 +355,7 @@ func _load_game() -> void:
 	vehicle.engine_condition = clampf(float(state.get("vehicle_engine_condition", 94.0)), 0.0, 100.0)
 	vehicle.body_condition = clampf(float(state.get("vehicle_body_condition", 100.0)), 0.0, 100.0)
 	play_time = maxf(0.0, float(state.get("world_time", 0.0)))
+	egg_manager.restore_discovered(state.get("easter_eggs", []))
 	_restore_npc_state(state.get("npc_state", {}))
 	if state.get("integrity_error", false):
 		_show_toast("Save integrity conflict. New session started.")
