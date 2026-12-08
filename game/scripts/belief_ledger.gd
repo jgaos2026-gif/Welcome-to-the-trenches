@@ -221,12 +221,22 @@ func has_witnessed(npc_id: String, claim: String, tick: int) -> bool:
 
 ## Aggregated, decayed view of one claim. An unknown claim comes back with
 ## source UNKNOWN and no provenance, never with a placeholder source.
+##
+## Two pieces of evidence are reported separately on purpose. `confidence` and
+## `provenance_event_id` describe the strongest record held, which may be a
+## rumour. `witness_confidence` and `witness_event_id` describe the strongest
+## live direct observation, and they are the only pair a testimony may rest on:
+## a fresh rumour must never lend its confidence to a half-remembered sighting,
+## because then an NPC testifies as an eyewitness to an event a teller handed
+## them. The two events are allowed to differ; they are different evidence.
 func belief_for(npc_id: String, claim: String, tick: int) -> Dictionary:
 	var best := 0.0
 	var best_source := BeliefSource.UNKNOWN
 	var witnessed := false
 	var event_id := ""
 	var npc_source := ""
+	var witness_conf := 0.0
+	var witness_event := ""
 	var supporting := 0
 
 	for record in _records:
@@ -243,24 +253,31 @@ func belief_for(npc_id: String, claim: String, tick: int) -> Dictionary:
 			npc_source = record["source_npc_id"]
 		if int(record["source"]) == BeliefSource.DIRECT_OBSERVATION:
 			witnessed = true
+			if live > witness_conf:
+				witness_conf = live
+				witness_event = record["event_id"]
 
 	if supporting == 0:
 		return {
 			"claim": claim, "confidence": 0.0, "best_source": BeliefSource.UNKNOWN,
 			"is_witnessed_fact": false, "provenance_event_id": "", "provenance_npc_id": "",
-			"supporting_records": 0,
+			"witness_confidence": 0.0, "witness_event_id": "", "supporting_records": 0,
 		}
 
 	return {
 		"claim": claim, "confidence": best, "best_source": best_source,
 		"is_witnessed_fact": witnessed, "provenance_event_id": event_id,
-		"provenance_npc_id": npc_source, "supporting_records": supporting,
+		"provenance_npc_id": npc_source,
+		"witness_confidence": witness_conf, "witness_event_id": witness_event,
+		"supporting_records": supporting,
 	}
 
 ## An NPC may act on a belief; only a witnessed fact may be testified to as one.
+## The floor applies to the eyewitness evidence itself, never to hearsay that
+## happens to sit above it, and a belief that carries no witness evidence at all
+## is refused rather than read as zero-confidence hearsay that might pass.
 func may_testify_as_witness(belief: Dictionary) -> bool:
-	return bool(belief.get("is_witnessed_fact", false)) \
-		and float(belief.get("confidence", 0.0)) >= TESTIMONY_CONFIDENCE_FLOOR
+	return float(belief.get("witness_confidence", 0.0)) >= TESTIMONY_CONFIDENCE_FLOOR
 
 ## Every claim this NPC still holds above the forget floor, in sorted order.
 func snapshot(npc_id: String, tick: int) -> Array:

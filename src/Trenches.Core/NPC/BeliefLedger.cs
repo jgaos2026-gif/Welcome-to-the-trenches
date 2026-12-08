@@ -99,7 +99,7 @@ namespace Trenches.Core.NPC
     /// <summary>Decayed, aggregated view of every record an NPC holds about one claim.</summary>
     public sealed class Belief
     {
-        public Belief(string claim, float confidence, BeliefSource bestSource, bool isWitnessedFact, string provenanceEventId, string? provenanceNpcId, int supportingRecords)
+        public Belief(string claim, float confidence, BeliefSource bestSource, bool isWitnessedFact, string provenanceEventId, string? provenanceNpcId, int supportingRecords, float witnessConfidence, string witnessEventId)
         {
             Claim = claim;
             Confidence = confidence;
@@ -108,6 +108,8 @@ namespace Trenches.Core.NPC
             ProvenanceEventId = provenanceEventId;
             ProvenanceNpcId = provenanceNpcId;
             SupportingRecords = supportingRecords;
+            WitnessConfidence = witnessConfidence;
+            WitnessEventId = witnessEventId;
         }
 
         public string Claim { get; }
@@ -127,8 +129,20 @@ namespace Trenches.Core.NPC
 
         public int SupportingRecords { get; }
 
+        /// <summary>
+        /// Decayed confidence of the strongest live <see cref="BeliefSource.DirectObservation"/>
+        /// record, or zero when the NPC has none. This is the only evidence a testimony may
+        /// rest on: Confidence may come from a rumour that is fresher than the NPC's own
+        /// half-remembered sighting, and a rumour must never lend its strength to an eyewitness
+        /// claim to an event the NPC did not see.
+        /// </summary>
+        public float WitnessConfidence { get; }
+
+        /// <summary>The event that record observed, not the event the strongest record names.</summary>
+        public string WitnessEventId { get; }
+
         /// <summary>An NPC may act on a belief; only a witnessed fact may be testified to as one.</summary>
-        public bool MayTestifyAsWitness => IsWitnessedFact && Confidence >= BeliefLedger.TestimonyConfidenceFloor;
+        public bool MayTestifyAsWitness => WitnessConfidence >= BeliefLedger.TestimonyConfidenceFloor;
     }
 
     /// <summary>
@@ -265,6 +279,8 @@ namespace Trenches.Core.NPC
             bool witnessed = false;
             string eventId = string.Empty;
             string? npcSource = null;
+            float witnessConfidence = 0f;
+            string witnessEventId = string.Empty;
             int count = 0;
 
             for (int i = 0; i < _records.Count; i++)
@@ -284,16 +300,23 @@ namespace Trenches.Core.NPC
                     npcSource = r.SourceNpcId;
                 }
                 if (r.Source == BeliefSource.DirectObservation)
+                {
                     witnessed = true;
+                    if (decayed > witnessConfidence)
+                    {
+                        witnessConfidence = decayed;
+                        witnessEventId = r.EventId;
+                    }
+                }
             }
 
             // A stale record must never leave a claim looking stronger than its evidence.
             if (count == 0)
             {
-                return new Belief(claim, 0f, BeliefSource.Unknown, false, string.Empty, null, 0);
+                return new Belief(claim, 0f, BeliefSource.Unknown, false, string.Empty, null, 0, 0f, string.Empty);
             }
 
-            return new Belief(claim, best, bestSource, witnessed, eventId, npcSource, count);
+            return new Belief(claim, best, bestSource, witnessed, eventId, npcSource, count, witnessConfidence, witnessEventId);
         }
 
         /// <summary>Every claim this NPC currently holds above the forget floor, in deterministic order.</summary>

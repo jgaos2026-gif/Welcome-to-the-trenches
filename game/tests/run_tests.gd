@@ -25,6 +25,7 @@ func _run_all() -> void:
 	_test_mobile_joystick()
 	_test_bct_gate()
 	_test_belief_ledger()
+	_test_testimony_evidence()
 	var before_wiring_checks := checks
 	await _test_belief_wiring()
 	_check(checks - before_wiring_checks >= 8, "belief-wiring test executed all of its assertions")
@@ -356,6 +357,55 @@ func _test_belief_ledger() -> void:
 		sorted_claims.append(entry["claim"])
 	_check(sorted_claims == ["alpha", "zeta"], "snapshot is sorted and complete")
 
+
+## Testimony rests on the witness evidence, not on the strongest record the NPC
+## happens to hold. Before this test existed, a resident with one old sighting and
+## one fresh rumour could testify as an eyewitness at the rumour's confidence, to
+## the rumour's event, naming the teller as provenance. That passed every check.
+func _test_testimony_evidence() -> void:
+	var Ledger = load("res://scripts/belief_ledger.gd")
+	var claim := "player_acted_rough"
+
+	var mixed = Ledger.new()
+	mixed.observe("rosa", claim, "evt-old", 100, "26th", "saw it myself")
+	mixed.observe("nia", claim, "evt-fresh", 8000, "26th", "saw it myself")
+	mixed.hear_from("rosa", mixed, "nia", claim, "evt-fresh", 8000, "26th", "nia told me", 80.0)
+
+	var belief: Dictionary = mixed.belief_for("rosa", claim, 8000)
+	_check(bool(belief["is_witnessed_fact"]), "one live sighting still marks the claim as first-hand")
+	_check(str(belief["provenance_event_id"]) == "evt-fresh" and str(belief["provenance_npc_id"]) == "nia",
+		"the strongest record is reported as the rumour it is, teller and event named")
+	_check(str(belief["witness_event_id"]) == "evt-old",
+		"the witness evidence points at the event she actually saw, not at the rumour's event")
+	_check(float(belief["witness_confidence"]) < float(belief["confidence"]),
+		"the eyewitness confidence is her own decayed sighting, not the rumour's strength")
+	_check(not mixed.may_testify_as_witness(belief),
+		"a fresh rumour cannot lend its confidence to a half-remembered sighting")
+
+	# The same NPC, the same claim, but the sighting is still strong: testimony stands.
+	var fresh = Ledger.new()
+	fresh.observe("rosa", claim, "evt-old", 0, "26th", "saw it myself")
+	fresh.observe("nia", claim, "evt-fresh", 0, "26th", "saw it myself")
+	fresh.hear_from("rosa", fresh, "nia", claim, "evt-fresh", 0, "26th", "nia told me", 80.0)
+	var fresh_belief: Dictionary = fresh.belief_for("rosa", claim, 0)
+	_check(fresh.may_testify_as_witness(fresh_belief),
+		"a strong live sighting may still be testified to when a rumour is also held")
+	_check(str(fresh_belief["witness_event_id"]) == "evt-old"
+		and str(fresh_belief["provenance_event_id"]) == "evt-old",
+		"when her own sighting is the strongest record, both names point at it")
+
+	# Hearsay alone, at any strength, never testifies, and a bundle without the
+	# witness evidence fails closed instead of borrowing the overall confidence.
+	var rumour_only = Ledger.new()
+	rumour_only.observe("nia", claim, "evt-fresh", 0, "26th", "saw it myself")
+	rumour_only.hear_from("rosa", rumour_only, "nia", claim, "evt-fresh", 0, "26th", "nia told me", 80.0)
+	var rumour_belief: Dictionary = rumour_only.belief_for("rosa", claim, 0)
+	_check(not bool(rumour_belief["is_witnessed_fact"]), "hearsay alone is not a witnessed fact")
+	_check(not rumour_only.may_testify_as_witness(rumour_belief), "hearsay alone never testifies")
+	_check(not rumour_only.may_testify_as_witness({"confidence": 0.99, "is_witnessed_fact": true}),
+		"a belief with no witness evidence refuses testimony even when it claims to have seen it")
+	_check(str(rumour_only.belief_for("rosa", claim, 0)["witness_event_id"]) == "",
+		"a resident who only heard the rumour has no witnessed event to name")
 
 ## The milestone test: a resident's visible behaviour has to change because of what
 ## they believe, through the real dialogue loop, and the belief has to reach them

@@ -22,6 +22,24 @@ So every hop is written as `BeliefSource.Hearsay`, with:
 `Belief.IsWitnessedFact` and `Belief.MayTestifyAsWitness` therefore stay false for every
 listener in the chain, no matter how many neighbours agree.
 
+## Testimony rests on the witness evidence, not on the strongest record
+
+An aggregated belief holds up to two kinds of evidence at once, and they are reported
+separately on purpose:
+
+- `Confidence` / `ProvenanceEventId` / `ProvenanceNpcId` describe the strongest live
+  record held, which may be a rumour.
+- `WitnessConfidence` / `WitnessEventId` describe the strongest live
+  `DirectObservation` the NPC holds, which may be older and weaker, or absent.
+
+`MayTestifyAsWitness` reads only the second pair. It used to read the aggregate, and
+that was wrong in a way no test caught: a resident with one half-remembered sighting
+(confidence 0.22) who is then told a fresh story (0.78) passed the testimony floor at
+0.78 and would have testified as an eyewitness to the teller's event, naming the teller
+as provenance. A rumour lending its strength to an eyewitness claim is exactly the
+promotion this layer exists to prevent, arriving through the back door of aggregation.
+The regression test builds that ledger in both languages.
+
 ## What one pass does
 
 `GossipPropagator.Propagate(ledgers, graph, witnessNpcId, claim, tick, policy)`

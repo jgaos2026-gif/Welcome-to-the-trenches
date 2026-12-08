@@ -41,6 +41,25 @@ namespace Trenches.Core.Tests
         }
 
         [Fact]
+        public void TestimonyRestsOnTheWitnessEvidenceNotTheStrongestRecord()
+        {
+            var ledger = new BeliefLedger();
+            ledger.Observe("npc-rosa", "player_acted_rough", "evt-old", 100, "26th-st", "Saw it myself.");
+            ledger.Observe("npc-nia", "player_acted_rough", "evt-fresh", 8000, "26th-st", "Saw it myself.");
+            ledger.HearFrom("npc-rosa", ledger, "npc-nia", "player_acted_rough", "evt-fresh", 8000, "26th-st",
+                "Nia told me.", trustInTeller: 80f);
+
+            Belief belief = ledger.BeliefFor("npc-rosa", "player_acted_rough", 8000);
+
+            Assert.True(belief.IsWitnessedFact);
+            Assert.Equal("evt-fresh", belief.ProvenanceEventId);
+            Assert.Equal("npc-nia", belief.ProvenanceNpcId);
+            Assert.Equal("evt-old", belief.WitnessEventId);
+            Assert.True(belief.WitnessConfidence < belief.Confidence);
+            Assert.False(belief.MayTestifyAsWitness);
+        }
+
+        [Fact]
         public void HearsayConfidenceIsStrictlyBelowTheOrigin()
         {
             var origin = new BeliefLedger();
