@@ -40,3 +40,7 @@ desktop.ini
 *.p12
 *.pem
 secrets/
+
+# Godot 4 import metadata (CI import writes these)
+*.uid
+.godot/

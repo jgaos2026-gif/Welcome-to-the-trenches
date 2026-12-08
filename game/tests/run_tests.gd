@@ -23,6 +23,7 @@ func _run_all() -> void:
 	_check(checks - before_menu_checks >= 3, "menu test executed all of its assertions")
 	_test_mobile_joystick()
 	_test_bct_gate()
+	_test_belief_ledger()
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -82,7 +83,8 @@ const COMPILED_SCRIPTS := [
 	"res://scripts/mobile_governor.gd",
 	"res://scripts/bct_gate.gd",
 	"res://scripts/easter_egg_manager.gd",
-	"res://scripts/game_menu.gd"
+	"res://scripts/game_menu.gd",
+	"res://scripts/belief_ledger.gd"
 ]
 
 func _test_scripts_load() -> void:
@@ -242,3 +244,87 @@ func _test_relationship_bounds() -> void:
 	npc.react_to_choice("aggressive")
 	_check(npc.suspicion == 100.0, "NPC suspicion clamps at 100")
 	npc.free()
+
+# Belief ledger port (scripts/belief_ledger.gd). Refusal cases intentionally push
+# engine errors; failures are counted by _check, not by stderr noise.
+func _test_belief_ledger() -> void:
+	var Ledger = load("res://scripts/belief_ledger.gd")
+	var seen = Ledger.new()
+
+	seen.observe("rosa", "the car hit the boy", "evt-1", 0, "26th", "saw it happen",
+		Ledger.BeliefRetention.STANDARD)
+	var belief: Dictionary = seen.belief_for("rosa", "the car hit the boy", 0)
+	_check(belief["is_witnessed_fact"], "observation is a witnessed fact")
+	_check(is_equal_approx(belief["confidence"], 1.0), "observation is recorded at full confidence")
+	_check(belief["provenance_event_id"] == "evt-1", "belief keeps the event that created it")
+	_check(seen.may_testify_as_witness(belief), "a live witnessed fact may be testified to")
+
+	var halved: Dictionary = seen.belief_for("rosa", "the car hit the boy", 3600)
+	_check(absf(halved["confidence"] - 0.5) < 0.001, "standard belief halves every 3600 ticks")
+	_check(halved["is_witnessed_fact"], "decay does not erase the witnessed-fact flag")
+	var at_creation: Dictionary = seen.belief_for("rosa", "the car hit the boy", -5)
+	_check(is_equal_approx(at_creation["confidence"], 1.0), "a tick before creation does not inflate confidence")
+
+	var unknown: Dictionary = seen.belief_for("rosa", "the mayor is a vampire", 0)
+	_check(unknown["best_source"] == Ledger.BeliefSource.UNKNOWN, "unknown claim reports Unknown, not Inference")
+	_check(unknown["supporting_records"] == 0 and unknown["provenance_event_id"] == "", "unknown claim carries no provenance")
+
+	var inferred = seen.infer("miguel", "rosa saw the crash", "evt-2", 0, "corner", "guessed from her face", 0.5)
+	_check(inferred != null, "an inference with real confidence is accepted")
+	_check(not seen.belief_for("miguel", "rosa saw the crash", 0)["is_witnessed_fact"], "an inference is never a witnessed fact")
+	_check(seen.infer("miguel", "the block is cursed", "evt-3", 0, "corner", "felt it", 0.99) == null, "an inference cannot be near-certain")
+	_check(seen.infer("miguel", "the block is cursed", "evt-3", 0, "corner", "felt it", 0.0) == null, "an inference needs confidence above zero")
+
+	var told = seen.hear_from("ana", seen, "rosa", "the car hit the boy", "evt-1", 0, "porch", "rosa told me", 80.0)
+	_check(told != null, "a rumour from a live witness is recorded")
+	var rumour: Dictionary = seen.belief_for("ana", "the car hit the boy", 0)
+	_check(not rumour["is_witnessed_fact"], "hearsay never becomes a witnessed fact")
+	_check(rumour["confidence"] < 1.0, "a rumour never arrives at full confidence")
+	_check(rumour["provenance_npc_id"] == "rosa", "hearsay keeps the teller as provenance")
+	_check(rumour["best_source"] == Ledger.BeliefSource.HEARSAY, "hearsay keeps its own source class")
+
+	var second = seen.hear_from("beto", seen, "ana", "the car hit the boy", "evt-1", 0, "corner", "ana told me", 80.0)
+	_check(second != null and seen.belief_for("beto", "the car hit the boy", 0)["confidence"] < rumour["confidence"],
+		"each hop of a rumour is weaker than the last")
+	_check(seen.hear_from("ana", seen, "ana", "the car hit the boy", "evt-1", 0, "porch", "me", 80.0) == null,
+		"an NPC cannot tell itself a rumour")
+	_check(seen.hear_from("ana", seen, "", "the car hit the boy", "evt-1", 0, "porch", "someone", 80.0) == null,
+		"hearsay needs a named teller")
+	var empty_ledger = Ledger.new()
+	_check(seen.hear_from("ana", empty_ledger, "rosa", "the car hit the boy", "evt-1", 0, "porch", "x", 80.0) == null,
+		"hearsay from a teller holding nothing is refused")
+
+	var stale = Ledger.new()
+	stale.observe("cruz", "the taqueria is open", "evt-4", 0, "26th", "saw the sign",
+		Ledger.BeliefRetention.TRANSIENT)
+	_check(stale.forget("cruz", 600) == 0, "a transient belief survives its first half-life")
+	_check(stale.forget("cruz", 3000) == 1, "a transient belief is forgotten once past the floor")
+	_check(stale.count() == 0, "forgetting removes the record, not just the view")
+
+	var tight = Ledger.new(2)
+	tight.observe("juan", "the plant closed", "evt-5", 0, "26th", "read the notice", Ledger.BeliefRetention.DURABLE)
+	tight.observe("juan", "it is raining", "evt-6", 1, "26th", "felt it")
+	tight.observe("juan", "the bus is late", "evt-7", 2, "26th", "waited")
+	_check(tight.count() == 2, "the ledger evicts to stay at capacity")
+	_check(tight.belief_for("juan", "the plant closed", 2)["supporting_records"] == 1, "durable records survive eviction pressure")
+	_check(tight.belief_for("juan", "it is raining", 2)["supporting_records"] == 0, "the oldest non-durable record is the one evicted")
+
+	var sealed = Ledger.new(2)
+	sealed.observe("pepe", "a", "evt-8", 0, "26th", "x", Ledger.BeliefRetention.DURABLE)
+	sealed.observe("pepe", "b", "evt-9", 0, "26th", "x", Ledger.BeliefRetention.DURABLE)
+	var refused = sealed.observe("pepe", "c", "evt-10", 0, "26th", "x", Ledger.BeliefRetention.DURABLE)
+	_check(refused == null, "a write is refused when only durable records could be discarded")
+	_check(sealed.count() == 2, "a refused write does not shrink the ledger")
+
+	var cold = Ledger.new()
+	cold.observe("lupe", "the mural is gone", "evt-11", 0, "26th", "x", Ledger.BeliefRetention.STANDARD)
+	var faded: Dictionary = cold.belief_for("lupe", "the mural is gone", 30000)
+	_check(not cold.may_testify_as_witness(faded), "a witnessed fact faded below the floor cannot testify")
+
+	var order = Ledger.new()
+	order.observe("sofia", "zeta", "evt-12", 0, "26th", "x")
+	order.observe("sofia", "alpha", "evt-13", 0, "26th", "x")
+	var sorted_claims: Array = []
+	for entry in order.snapshot("sofia", 0):
+		sorted_claims.append(entry["claim"])
+	_check(sorted_claims == ["alpha", "zeta"], "snapshot is sorted and complete")
