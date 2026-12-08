@@ -462,7 +462,9 @@ func _save_game() -> void:
 		"day_count":day_count,
 		"easter_eggs":egg_manager.get_discovered_ids(),
 		"bct_gate_clock":bct_gate.logical_clock,
-		"bct_gate_head":bct_gate.previous_record_hash
+		"bct_gate_head":bct_gate.previous_record_hash,
+		"beliefs":beliefs.to_state(),
+		"belief_tick":belief_tick
 	}
 	integrity.record("SAVE_COMMIT", {"mission_step":mission_step,"character":active_character})
 	character_positions[active_character] = state["player_position"]
@@ -499,6 +501,18 @@ func _load_game() -> void:
 	last_lighting_minute = int(world_minutes)
 	egg_manager.restore_discovered(state.get("easter_eggs", []))
 	_restore_npc_state(state.get("npc_state", {}))
+	# Beliefs are restored only if the record proves itself. A refused load leaves
+	# the block knowing nothing about the player, which is the honest state, and
+	# the toast says so instead of pretending the block remembered.
+	var beliefs_restored: bool = false
+	if state.has("beliefs"):
+		beliefs_restored = beliefs.restore_state(state["beliefs"])
+		if not beliefs_restored:
+			_show_toast("Saved memories could not be trusted; the block starts out not knowing you.")
+	if beliefs_restored:
+		# The clock must never sit behind a record it has to decay, or elapsed time
+		# goes negative and the belief stops fading.
+		belief_tick = maxi(int(state.get("belief_tick", belief_tick)), beliefs.latest_tick())
 	if state.get("integrity_error", false):
 		_show_toast("Save integrity conflict. New session started.")
 

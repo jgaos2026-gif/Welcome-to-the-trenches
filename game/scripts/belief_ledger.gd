@@ -125,6 +125,87 @@ func hear_from(npc_id: String, teller_ledger, teller_npc_id: String, claim: Stri
 		"summary": summary,
 	})
 
+# --- persistence ------------------------------------------------------------
+
+const STATE_SCHEMA := 1
+
+## Serialisable form of the whole ledger. The sequence counters travel with the
+## records on purpose: a restored ledger that forgets how far each NPC had
+## counted will mint an id that a stored provenance pointer already refers to,
+## which is how a belief starts pointing at the wrong event.
+func to_state() -> Dictionary:
+	return {
+		"schema": STATE_SCHEMA,
+		"capacity": capacity,
+		"sequence_by_npc": _sequence_by_npc.duplicate(true),
+		"records": _records.duplicate(true),
+	}
+
+## All or nothing. Every record is validated and rebuilt into canonical types
+## before a single one is committed, because a half-loaded ledger would report a
+## partial history as if it were the whole one.
+func restore_state(state: Variant) -> bool:
+	if not state is Dictionary:
+		return _refuse_restore("belief state must be a dictionary")
+	var schema := int(state.get("schema", -1))
+	if schema != STATE_SCHEMA:
+		return _refuse_restore("belief state schema %d is not %d" % [schema, STATE_SCHEMA])
+
+	var raw_records: Variant = state.get("records", [])
+	if not raw_records is Array:
+		return _refuse_restore("belief state records must be an array")
+	var raw_sequence: Variant = state.get("sequence_by_npc", {})
+	if not raw_sequence is Dictionary:
+		return _refuse_restore("belief state sequence map must be a dictionary")
+
+	var restored_capacity := int(state.get("capacity", capacity))
+	if restored_capacity < 1:
+		return _refuse_restore("belief state capacity must be at least 1")
+	if raw_records.size() > restored_capacity:
+		return _refuse_restore("belief state holds %d records but its capacity is %d" % [raw_records.size(), restored_capacity])
+
+	var candidate: Array = []
+	var seen_ids := {}
+	for raw in raw_records:
+		var normalised: Variant = _normalise_record(raw)
+		if normalised is String:
+			return _refuse_restore(str(normalised))
+		var record: Dictionary = normalised
+		if seen_ids.has(record["id"]):
+			return _refuse_restore("belief state repeats the id %s" % record["id"])
+		seen_ids[record["id"]] = true
+		candidate.append(record)
+
+	var sequence: Dictionary = {}
+	for raw_npc in raw_sequence.keys():
+		var npc_key := str(raw_npc)
+		sequence[npc_key] = int(raw_sequence[raw_npc])
+		if int(sequence[npc_key]) < 0:
+			return _refuse_restore("sequence for %s is negative" % npc_key)
+
+	# A rewound counter re-issues an id that a stored provenance pointer already
+	# refers to. Refuse the load rather than let two events share one id.
+	for record in candidate:
+		var minted := _sequence_in_id(str(record["id"]), str(record["npc_id"]))
+		if minted < 0:
+			continue
+		if int(sequence.get(str(record["npc_id"]), 0)) < minted:
+			return _refuse_restore("sequence for %s is behind the ids it already minted" % record["npc_id"])
+
+	_records = candidate
+	_sequence_by_npc = sequence
+	capacity = restored_capacity
+	return true
+
+## Highest tick any stored record was written at. A restored clock sitting behind
+## this would compute negative elapsed time and hand the block a belief that
+## never decays, so the caller must never restore a clock below it.
+func latest_tick() -> int:
+	var latest := 0
+	for record in _records:
+		latest = maxi(latest, int(record["tick"]))
+	return latest
+
 # --- reads ------------------------------------------------------------------
 
 ## True only when a live direct observation backs the claim. Hearsay cannot reach this state.
@@ -319,3 +400,55 @@ func _next_id(npc_id: String) -> String:
 func _refuse(reason: String) -> Variant:
 	push_error("BeliefLedger refused: " + reason)
 	return null
+
+func _refuse_restore(reason: String) -> bool:
+	push_error("BeliefLedger refused restore: " + reason)
+	return false
+
+## JSON gives back numbers as floats, so a record read off disk is rebuilt with
+## explicit types and then put through the same validator a live write goes
+## through. Returns the clean record, or a String describing the problem.
+func _normalise_record(raw: Variant) -> Variant:
+	if not raw is Dictionary:
+		return "belief record must be a dictionary"
+	for key in ["id", "npc_id", "claim", "event_id", "source_npc_id", "location_id", "summary", "confidence", "tick", "source", "retention"]:
+		if not raw.has(key):
+			return "belief record is missing %s" % key
+
+	var source := int(raw["source"])
+	if source < BeliefSource.DIRECT_OBSERVATION or source > BeliefSource.UNKNOWN:
+		return "belief record has source %d outside the enum" % source
+	if source == BeliefSource.UNKNOWN:
+		return "a record with no known source is not a belief; refusing to load it as one"
+	var retention := int(raw["retention"])
+	if retention < BeliefRetention.TRANSIENT or retention > BeliefRetention.DURABLE:
+		return "belief record has retention %d outside the enum" % retention
+
+	var record := {
+		"id": str(raw["id"]),
+		"npc_id": str(raw["npc_id"]),
+		"claim": str(raw["claim"]),
+		"event_id": str(raw["event_id"]),
+		"source": source,
+		"source_npc_id": str(raw["source_npc_id"]),
+		"confidence": float(raw["confidence"]),
+		"tick": int(raw["tick"]),
+		"location_id": str(raw["location_id"]),
+		"retention": retention,
+		"summary": str(raw["summary"]),
+	}
+	var problem := _validate(record)
+	if problem != "":
+		return problem
+	return record
+
+## Parses the counter out of "<npc>:belief:<n>". Anything else is not one of our
+## ids, and -1 says so instead of guessing.
+func _sequence_in_id(record_id: String, npc_id: String) -> int:
+	var prefix := npc_id + ":belief:"
+	if not record_id.begins_with(prefix):
+		return -1
+	var tail := record_id.substr(prefix.length())
+	if tail.is_empty() or not tail.is_valid_int():
+		return -1
+	return int(tail)

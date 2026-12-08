@@ -27,6 +27,9 @@ func _run_all() -> void:
 	var before_wiring_checks := checks
 	await _test_belief_wiring()
 	_check(checks - before_wiring_checks >= 8, "belief-wiring test executed all of its assertions")
+	var before_persistence_checks := checks
+	await _test_belief_persistence()
+	_check(checks - before_persistence_checks >= 20, "belief-persistence test executed all of its assertions")
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -411,3 +414,98 @@ func _test_belief_wiring() -> void:
 
 	game.queue_free()
 	await process_frame
+
+
+## Persistence: a belief has to survive the save file, and a save that has been
+## messed with has to be refused whole rather than half-trusted.
+func _test_belief_persistence() -> void:
+	var Ledger = load("res://scripts/belief_ledger.gd")
+	var claim := "player_acted_rough"
+
+	var origin = Ledger.new()
+	origin.observe("rosa", claim, "evt-1", 50, "26th", "saw it", Ledger.BeliefRetention.STANDARD)
+	origin.hear_from("nia", origin, "rosa", claim, "evt-1", 50, "26th", "rosa told me", 80.0,
+		Ledger.BeliefRetention.STANDARD)
+
+	# The real save path is JSON text, not the in-memory dictionary.
+	var decoded = JSON.parse_string(JSON.stringify(origin.to_state(), "", true, true))
+	var restored = Ledger.new()
+	_check(restored.restore_state(decoded), "belief state restores from the JSON the save file actually writes")
+	_check(restored.count() == origin.count(), "every belief in the save comes back")
+	_check(restored.has_witnessed("rosa", claim, 50), "a witnessed fact is still witnessed after a reload")
+	var heard: Dictionary = restored.belief_for("nia", claim, 50)
+	_check(int(heard["best_source"]) == Ledger.BeliefSource.HEARSAY and str(heard["provenance_npc_id"]) == "rosa",
+		"a rumour reloads as hearsay, still naming the teller")
+	_check(not bool(heard["is_witnessed_fact"]), "a reload never promotes a rumour to a fact")
+	_check(absf(float(restored.belief_for("rosa", claim, 3650)["confidence"]) - 0.5) < 0.001,
+		"decay keeps running across a reload instead of restarting")
+	_check(restored.latest_tick() == 50, "the restored ledger reports the latest tick it holds")
+
+	# Ids must not be re-issued after a reload: two events sharing one id is how a
+	# provenance pointer starts pointing at the wrong event.
+	var minted: Dictionary = restored.observe("rosa", "player_paid_up", "evt-2", 51, "26th", "saw it")
+	_check(str(minted["id"]) == "rosa:belief:2", "a restored ledger keeps counting where it left off")
+	var sequence_minted := str(restored.observe("rosa", "player_left", "evt-3", 52, "26th", "saw it")["id"])
+	_check(sequence_minted == "rosa:belief:3", "the counter keeps climbing past the restored records")
+
+	# A genuinely rewound counter: the save holds ids 1 and 2 but claims to be at 1.
+	var rewound = JSON.parse_string(JSON.stringify(restored.to_state(), "", true, true))
+	rewound["sequence_by_npc"]["rosa"] = 1
+	var guarded = Ledger.new()
+	guarded.observe("cruz", "the mural is gone", "evt-9", 10, "26th", "saw it")
+	var guarded_before: int = guarded.count()
+	_check(not guarded.restore_state(rewound), "a save whose id counter has been rewound is refused")
+	_check(guarded.count() == guarded_before, "a refused save leaves the ledger that was already there untouched")
+
+	# Every one of these is also a save that must be refused whole.
+	var refusals := [
+		["a rumour with its teller removed", func(state): state["records"][1]["source_npc_id"] = ""],
+		["an observation stored at half confidence", func(state): state["records"][0]["confidence"] = 0.5],
+		["a record whose source is unknown", func(state): state["records"][0]["source"] = 3],
+		["a record with a missing field", func(state): state["records"][1].erase("claim")],
+		["a state written by a newer schema", func(state): state["schema"] = 99],
+		["two records sharing one id", func(state): state["records"][1]["id"] = str(state["records"][0]["id"])],
+	]
+	for entry in refusals:
+		var tampered = JSON.parse_string(JSON.stringify(origin.to_state(), "", true, true))
+		entry[1].call(tampered)
+		var target = Ledger.new()
+		target.observe("cruz", "the mural is gone", "evt-9", 10, "26th", "saw it")
+		var before: int = target.count()
+		_check(not target.restore_state(tampered), "a save with %s is refused" % entry[0])
+		_check(target.count() == before, "the ledger survives the refused save with %s" % entry[0])
+
+	# The on-screen consequence: save in one session, come back in another, and the
+	# resident who watched the player come on strong still says so.
+	var main_scene = load("res://scenes/main.tscn")
+	if main_scene == null:
+		_check(false, "belief persistence: main scene loads")
+		return
+	var game = main_scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+	var rosa = null
+	for resident in game.get("npcs"):
+		if resident.npc_id == "rosa":
+			rosa = resident
+	if rosa == null:
+		_check(false, "belief persistence: rosa exists")
+		game.queue_free()
+		return
+	game.set("belief_tick", 200)
+	game.call("_resolve_dialogue", rosa, "aggressive")
+	game.call("_save_game")
+	# A reload only keeps what the file kept.
+	game.set("beliefs", Ledger.new())
+	game.set("belief_tick", 0)
+	game.call("_load_game")
+	_check(bool(game.get("beliefs").has_witnessed("rosa", claim, 200)),
+		"a reloaded save brings rosa's witnessed fact back")
+	_check(str(game.call("belief_greeting", rosa, 200)).contains("I saw what you did"),
+		"the reloaded resident greets the player with what she watched him do")
+	_check(int(game.get("belief_tick")) >= 200,
+		"the belief clock is never restored behind a record it has to decay")
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
