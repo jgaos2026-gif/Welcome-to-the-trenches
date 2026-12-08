@@ -15,6 +15,7 @@ func _run_all() -> void:
 	_test_relationship_bounds()
 	_test_mobile_governor()
 	_test_easter_egg_manager()
+	_test_touch_stick_math()
 	# _test_game_menu is a coroutine (it awaits a frame). Calling it without await
 	# lets the rest of the suite run while it is still suspended, so any check it
 	# would add lands after the summary. Await it to keep the order deterministic.
@@ -184,6 +185,19 @@ func _test_mobile_governor() -> void:
 	_check(governor.classify(26.0, 700.0) == governor.QualityTier.PERFORMANCE, "mobile governor selects performance tier under pressure")
 
 
+func _test_touch_stick_math() -> void:
+	var hud_script = load("res://scripts/mobile_hud.gd")
+	_check(hud_script != null, "mobile HUD script loads for touch-input validation")
+	if hud_script == null:
+		return
+	var center: Vector2 = hud_script.normalize_stick(Vector2(85.0, 85.0))
+	var dead_zone: Vector2 = hud_script.normalize_stick(Vector2(90.0, 85.0))
+	var right: Vector2 = hud_script.normalize_stick(Vector2(140.0, 85.0))
+	var diagonal: Vector2 = hud_script.normalize_stick(Vector2(140.0, 140.0))
+	_check(center == Vector2.ZERO, "joystick center produces zero movement")
+	_check(dead_zone == Vector2.ZERO, "joystick filters accidental micro-touch movement")
+	_check(right.is_equal_approx(Vector2.RIGHT), "joystick full-right input reaches full normalized speed")
+	_check(absf(diagonal.length() - 1.0) < 0.001, "joystick diagonal input is clamped to unit magnitude")
 
 func _test_easter_egg_manager() -> void:
 	var manager_script = load("res://scripts/easter_egg_manager.gd")
@@ -211,9 +225,13 @@ func _test_mobile_joystick() -> void:
 	var hud = hud_script.new()
 	root.add_child(hud)
 	await process_frame
-	hud._update_stick(Vector2(140, 85))
+	# _update_stick takes a screen point now (InputEventScreenTouch.position is in
+	# viewport space). Feed it the canvas position of a local stick offset, so this
+	# check fails if the screen->local transform is ever dropped again.
+	var stick_xf: Transform2D = hud.stick_control.get_global_transform_with_canvas()
+	hud._update_stick(stick_xf * Vector2(140, 85))
 	_check(hud.move_vector.x > 0.99 and absf(hud.move_vector.y) < 0.01, "touch joystick maps local control coordinates to full right input")
-	hud._update_stick(Vector2(85, 30))
+	hud._update_stick(stick_xf * Vector2(85, 30))
 	_check(hud.move_vector.y < -0.99 and absf(hud.move_vector.x) < 0.01, "touch joystick maps local control coordinates to full forward input")
 	hud.queue_free()
 	await process_frame

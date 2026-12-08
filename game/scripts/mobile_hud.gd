@@ -136,8 +136,10 @@ func _on_look_input(event: InputEvent) -> void:
 func _on_stick_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			joy_touch = event.index
-			_update_stick(event.position)
+			# One finger owns the movement stick until that same finger lifts.
+			if joy_touch == -1:
+				joy_touch = event.index
+				_update_stick(event.position)
 		elif event.index == joy_touch:
 			joy_touch = -1
 			move_vector = Vector2.ZERO
@@ -146,9 +148,21 @@ func _on_stick_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == joy_touch:
 		_update_stick(event.position)
 
-func _update_stick(point: Vector2) -> void:
-	var local := point - Vector2(85, 85)
-	move_vector = (local / 55.0).limit_length(1.0)
+static func normalize_stick(local_position: Vector2) -> Vector2:
+	# Convert the finger's position into a stable analog vector with a small
+	# dead zone. Values are measured relative to the 170x170 stick control.
+	var raw := ((local_position - Vector2(85.0, 85.0)) / 55.0).limit_length(1.0)
+	var magnitude := raw.length()
+	if magnitude <= 0.12:
+		return Vector2.ZERO
+	var remapped_magnitude := clampf((magnitude - 0.12) / 0.88, 0.0, 1.0)
+	return raw.normalized() * remapped_magnitude
+
+func _update_stick(screen_point: Vector2) -> void:
+	# InputEventScreenTouch.position is in viewport coordinates, not in the
+	# joystick Control's local coordinate space. Convert before normalizing.
+	var local_point := stick_control.get_global_transform_with_canvas().affine_inverse() * screen_point
+	move_vector = normalize_stick(local_point)
 	move_changed.emit(move_vector)
 	stick_control.queue_redraw()
 
