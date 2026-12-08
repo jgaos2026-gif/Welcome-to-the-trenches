@@ -24,6 +24,11 @@ const GOSSIP_RADIUS_METERS := 30.0
 const GOSSIP_LISTENER_TRUST := 50.0
 # A belief under this is not spoken aloud by a resident.
 const GREETING_CONFIDENCE_FLOOR := 0.35
+# What the HUD number is made of. CALIBRATION DEBT: both weights are guesses.
+# A witness's account weighs its full confidence; a rumour weighs 0.6 of it,
+# because nobody has measured how much a block discounts a secondhand story.
+const STANDING_WITNESS_WEIGHT := 1.0
+const STANDING_HEARSAY_WEIGHT := 0.6
 const CLAIM_PLAYER_ROUGH := "player_acted_rough"
 const CLAIM_PLAYER_DECENT := "player_acted_decent"
 
@@ -308,8 +313,14 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 		_show_toast("Integrity check failed. Choice rolled back.")
 		return
 	_record_player_act(npc, choice, "dialogue:%d" % int(entry["sequence"]))
-	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
-	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
+	# With a ledger the standing is derived from what residents believe. Without
+	# one (a scene built without beliefs) the old per-action counter stands, so
+	# nothing that used to work stops working.
+	if beliefs == null:
+		if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
+		if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
+	else:
+		_sync_public_standing()
 	var previous_step := mission_step
 	mission_step = MissionFlow.advance(mission_step, npc.npc_id)
 	if mission_step != previous_step:
@@ -430,8 +441,48 @@ func _update_game_menu() -> void:
 	game_menu.update_world(map_position, map_points)
 	game_menu.update_inventory(inventory.get(active_character, []))
 
+## What the block currently believes about the player, averaged over the residents
+## who could hold a belief. Not a count of the player's own actions: the same act
+## reads higher once the rumour has travelled and lower as it fades.
+func public_standing() -> Dictionary:
+	var residents := 0
+	var rough_total := 0.0
+	var decent_total := 0.0
+	if beliefs != null:
+		var tick := belief_tick
+		for resident in npcs:
+			if not is_instance_valid(resident) or resident.npc_id == "payphone":
+				continue
+			residents += 1
+			rough_total += _standing_weight(beliefs.belief_for(resident.npc_id, CLAIM_PLAYER_ROUGH, tick))
+			decent_total += _standing_weight(beliefs.belief_for(resident.npc_id, CLAIM_PLAYER_DECENT, tick))
+	if residents == 0:
+		return {"reputation":0.0, "fear":0.0, "residents":0}
+	return {
+		"reputation": clampf(decent_total / float(residents) * 100.0, 0.0, 100.0),
+		"fear": clampf(rough_total / float(residents) * 100.0, 0.0, 100.0),
+		"residents": residents,
+	}
+
+func _standing_weight(belief: Dictionary) -> float:
+	var confidence := float(belief.get("confidence", 0.0))
+	if confidence <= 0.0:
+		return 0.0
+	var weight := STANDING_WITNESS_WEIGHT if bool(belief.get("is_witnessed_fact", false)) else STANDING_HEARSAY_WEIGHT
+	return confidence * weight
+
+## The HUD number is written from the ledger, never incremented. A scene with no
+## ledger keeps whatever the scalars hold.
+func _sync_public_standing() -> void:
+	var standing := public_standing()
+	if int(standing["residents"]) <= 0:
+		return
+	reputation[active_character] = float(standing["reputation"])
+	fear[active_character] = float(standing["fear"])
+
 func _update_hud() -> void:
 	if not is_instance_valid(hud): return
+	_sync_public_standing()
 	hud.set_status(active_character, money[active_character], reputation[active_character], fear[active_character], energy[active_character])
 	var hour := int(world_minutes / 60.0) % 24
 	var minute := int(world_minutes) % 60

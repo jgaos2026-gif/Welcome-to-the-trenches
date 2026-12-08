@@ -44,3 +44,6 @@ secrets/
 # Godot 4 import metadata (CI import writes these)
 *.uid
 .godot/
+
+# Android / Godot export output (Ava, 2026-12-08)
+game/build/

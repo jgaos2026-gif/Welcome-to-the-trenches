@@ -31,6 +31,9 @@ func _run_all() -> void:
 	var before_persistence_checks := checks
 	await _test_belief_persistence()
 	_check(checks - before_persistence_checks >= 20, "belief-persistence test executed all of its assertions")
+	var before_standing_checks := checks
+	await _test_public_standing()
+	_check(checks - before_standing_checks >= 9, "public-standing test executed all of its assertions")
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -527,3 +530,76 @@ func _test_belief_persistence() -> void:
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
+
+## The two numbers on the HUD have to be what the block believes, not a counter of
+## the player's own choices. Same act read two ways: the witness alone, then the
+## block after it heard. Wired back to +2 per choice, this fails.
+func _test_public_standing() -> void:
+	var main_scene = load("res://scenes/main.tscn")
+	if main_scene == null:
+		_check(false, "standing: main scene loads")
+		return
+	# A save left by an earlier test would seed the block with beliefs this test
+	# did not create, and the standing would start non-zero for the wrong reason.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
+	var game = main_scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+
+	var start: Dictionary = game.call("public_standing")
+	_check(int(start["residents"]) >= 4, "standing averages over the residents, not over the payphone")
+	_check(is_equal_approx(float(start["fear"]), 0.0) and is_equal_approx(float(start["reputation"]), 0.0),
+		"a new game starts at zero standing because nobody believes anything yet")
+
+	var rosa = null
+	for resident in game.get("npcs"):
+		if resident.npc_id == "rosa":
+			rosa = resident
+	if rosa == null:
+		_check(false, "standing: rosa exists")
+		game.queue_free()
+		return
+	game.set("belief_tick", 100)
+	game.call("_resolve_dialogue", rosa, "aggressive")
+
+	var after_act: Dictionary = game.call("public_standing")
+	var residents := int(after_act["residents"])
+	_check(float(after_act["fear"]) > 0.0, "one witnessed act puts fear on the HUD")
+	# The witness alone is worth her confidence and nothing else. The number on
+	# screen is higher than that only because the block heard the rumour too.
+	var ledger = game.get("beliefs")
+	var witness_confidence := float(ledger.belief_for("rosa", "player_acted_rough", 100)["confidence"])
+	var witness_only: float = witness_confidence / float(residents) * 100.0
+	_check(float(after_act["fear"]) > witness_only,
+		"the block's fear counts the residents who only heard it, not just the one who saw")
+	_check(not is_equal_approx(float(after_act["fear"]), 2.0),
+		"fear is no longer the flat +2 the per-choice counter added")
+
+	var fear_map: Dictionary = game.get("fear")
+	_check(is_equal_approx(float(fear_map[game.get("active_character")]), float(after_act["fear"])),
+		"the saved scalar carries the derived standing, so a save cannot store the old counter")
+
+	# Zero the scalar behind the HUD's back. If _update_hud only prints what the
+	# commit path left in the dictionary, the screen goes back to zero here and
+	# this fails: the check is the wire, not the value it happened to hold.
+	fear_map[game.get("active_character")] = 0.0
+	game.set("fear", fear_map)
+	game.call("_update_hud")
+	# set_status truncates with int(), so the test reads the label the same way.
+	var shown := int(float(after_act["fear"]))
+	_check(str(game.hud.status_label.text).contains("FEAR %d" % shown) and shown > 0,
+		"the FEAR number on screen is rebuilt from the ledger, not left by the last commit")
+
+	game.call("_resolve_dialogue", rosa, "kind")
+	var after_kind: Dictionary = game.call("public_standing")
+	_check(float(after_kind["reputation"]) > 0.0, "a witnessed kindness puts reputation on the HUD")
+	_check(float(after_kind["fear"]) > 0.0, "a later kindness does not erase the fear the block still holds")
+
+	game.set("belief_tick", 100 + 4000)
+	var faded: Dictionary = game.call("public_standing")
+	_check(float(faded["fear"]) < float(after_kind["fear"]),
+		"the number falls on its own as the belief fades, with no new act from the player")
+
+	game.queue_free()
+	await process_frame
