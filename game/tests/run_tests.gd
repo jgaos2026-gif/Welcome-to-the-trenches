@@ -15,7 +15,12 @@ func _run_all() -> void:
 	_test_relationship_bounds()
 	_test_mobile_governor()
 	_test_easter_egg_manager()
-	_test_game_menu()
+	# _test_game_menu is a coroutine (it awaits a frame). Calling it without await
+	# lets the rest of the suite run while it is still suspended, so any check it
+	# would add lands after the summary. Await it to keep the order deterministic.
+	var before_menu_checks := checks
+	await _test_game_menu()
+	_check(checks - before_menu_checks >= 3, "menu test executed all of its assertions")
 	_test_mobile_joystick()
 	_test_bct_gate()
 	var main_scene = load("res://scenes/main.tscn")
@@ -65,9 +70,28 @@ func _check(condition: bool, label: String) -> void:
 		print("PASS: " + label)
 
 
+const COMPILED_SCRIPTS := [
+	"res://scripts/game.gd",
+	"res://scripts/world_builder.gd",
+	"res://scripts/player_controller.gd",
+	"res://scripts/npc_agent.gd",
+	"res://scripts/vehicle_controller.gd",
+	"res://scripts/mobile_hud.gd",
+	"res://scripts/save_integrity.gd",
+	"res://scripts/mission_flow.gd",
+	"res://scripts/mobile_governor.gd",
+	"res://scripts/bct_gate.gd",
+	"res://scripts/easter_egg_manager.gd",
+	"res://scripts/game_menu.gd"
+]
+
 func _test_scripts_load() -> void:
-	for path in ["res://scripts/game.gd", "res://scripts/world_builder.gd", "res://scripts/player_controller.gd", "res://scripts/npc_agent.gd", "res://scripts/vehicle_controller.gd", "res://scripts/mobile_hud.gd", "res://scripts/save_integrity.gd", "res://scripts/mission_flow.gd", "res://scripts/mobile_governor.gd", "res://scripts/bct_gate.gd", "res://scripts/easter_egg_manager.gd", "res://scripts/game_menu.gd"]:
-		_check(load(path) != null, "script loads: " + path)
+	# load() returns a non-null Script even when the source failed to parse, so a
+	# null check here can never fail. can_instantiate() is false exactly when the
+	# script did not compile (verified against a deliberately broken GDScript).
+	for path in COMPILED_SCRIPTS:
+		var script: Script = load(path)
+		_check(script != null and script.can_instantiate(), "script compiles: " + path)
 
 func _test_integrity_chain() -> void:
 	var integrity = load("res://scripts/save_integrity.gd").new()
@@ -194,7 +218,11 @@ func _test_game_menu() -> void:
 	var menu = menu_script.new()
 	root.add_child(menu)
 	await process_frame
-	menu.update_world(Vector3(0, 0, 2.5), [{"name":"Taqueria Rosa", "position":Vector3(8, 0, -10.8)}])
+	# update_world declares Array[Dictionary]; passing an untyped literal raises a
+	# runtime error, which aborts this function and silently drops every _check
+	# below it while the suite still reports zero failures.
+	var markers: Array[Dictionary] = [{"name":"Taqueria Rosa", "position":Vector3(8, 0, -10.8)}]
+	menu.update_world(Vector3(0, 0, 2.5), markers)
 	menu.update_inventory([{"id":"water", "name":"Water", "quantity":2}])
 	menu.show_map()
 	_check(menu.panel.visible and menu.active_view == "MAP", "map opens with live player and landmark state")
