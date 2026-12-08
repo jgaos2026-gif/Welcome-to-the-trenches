@@ -11,6 +11,21 @@ const GovernorScript = preload("res://scripts/mobile_governor.gd")
 const BCTGateScript = preload("res://scripts/bct_gate.gd")
 const EggManagerScript = preload("res://scripts/easter_egg_manager.gd")
 const GameMenuScript = preload("res://scripts/game_menu.gd")
+const BeliefLedgerScript = preload("res://scripts/belief_ledger.gd")
+
+# Belief wiring. CALIBRATION DEBT: these four numbers are guesses, not measurements.
+# GOSSIP_RADIUS_METERS=30 covers one block of 26th Street in this map (the two
+# furthest residents are 26.5 m apart) so the rumour visibly moves; a real block
+# would need per-location scoping, not a radius.
+const GOSSIP_RADIUS_METERS := 30.0
+# No NPC-to-NPC trust store exists yet, so every listener trusts every teller the same.
+# This is on the ledger's 0..100 trust scale, not 0..1 (teller_reliability divides by 100):
+# 50 gives a reliability of 0.60, so a rumour arrives at 0.60 x the teller's confidence.
+const GOSSIP_LISTENER_TRUST := 50.0
+# A belief under this is not spoken aloud by a resident.
+const GREETING_CONFIDENCE_FLOOR := 0.35
+const CLAIM_PLAYER_ROUGH := "player_acted_rough"
+const CLAIM_PLAYER_DECENT := "player_acted_decent"
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -20,6 +35,8 @@ var npcs: Array[TrenchesNPC] = []
 var integrity: TrenchesSaveIntegrity
 var governor: TrenchesMobileGovernor
 var bct_gate: TrenchesBCTGate
+var beliefs: TrenchesBeliefLedger
+var belief_tick := 0
 var egg_manager
 var game_menu: TrenchesGameMenu
 var active_character := "Marcus"
@@ -51,6 +68,7 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.06, 0.08, 0.08))
 	integrity = IntegrityScript.new()
 	bct_gate = BCTGateScript.new()
+	beliefs = BeliefLedgerScript.new()
 	world = WorldScript.new()
 	world.name = "LittleVillage_26thStreet"
 	add_child(world)
@@ -99,6 +117,9 @@ func _process(delta: float) -> void:
 	if minute_key != last_lighting_minute:
 		world.set_time_of_day(world_minutes / 60.0)
 		last_lighting_minute = minute_key
+		# One belief tick per in-game minute. Monotonic, so it does not reset at midnight
+		# like world_minutes does; decay would otherwise run backwards once a day.
+		belief_tick += 1
 	_find_nearby()
 	_update_game_menu()
 	if driving and is_instance_valid(vehicle):
@@ -178,6 +199,9 @@ func _talk_to(npc: TrenchesNPC) -> void:
 	elif id == "johnson": line = "I have watched this neighborhood change for decades. People still make the place."
 	elif id == "tony": line = "Cars don't fix themselves. You need work, you come see me."
 	elif id == "nia": line = "I'm putting together a neighborhood mural. Everybody's got a story."
+	var belief_line := belief_greeting(npc, belief_tick)
+	if belief_line != "":
+		line = belief_line
 	var choices: Array[Dictionary]
 	if id == "payphone":
 		choices = [{"id":"neutral","label":"Call the number"}]
@@ -188,6 +212,57 @@ func _talk_to(npc: TrenchesNPC) -> void:
 			{"id":"aggressive","label":"Come on strong"}
 		]
 	hud.show_dialogue(speaker, line, choices, func(choice: String): _resolve_dialogue(npc, choice))
+
+## What a resident does differently because of what they believe. Reads only the
+## ledger; nothing here writes. A rumour can colour a greeting, but it can never
+## produce the witnessed line, and a witnessed act does not get erased by a later
+## kind word.
+func belief_greeting(npc: TrenchesNPC, tick: int) -> String:
+	var rough: Dictionary = beliefs.belief_for(npc.npc_id, CLAIM_PLAYER_ROUGH, tick)
+	var decent: Dictionary = beliefs.belief_for(npc.npc_id, CLAIM_PLAYER_DECENT, tick)
+	var rough_conf := float(rough.get("confidence", 0.0))
+	var decent_conf := float(decent.get("confidence", 0.0))
+
+	if beliefs.has_witnessed(npc.npc_id, CLAIM_PLAYER_ROUGH, tick):
+		if beliefs.has_witnessed(npc.npc_id, CLAIM_PLAYER_DECENT, tick):
+			return "I saw what you did. I also saw you be decent after. I'm counting both."
+		return "I saw what you did. Don't stand there and smile at me like I didn't."
+	if beliefs.has_witnessed(npc.npc_id, CLAIM_PLAYER_DECENT, tick):
+		return "You were decent to me. I don't forget that part either."
+	# Hearsay only. When the block carries both stories at the same weight, the bad
+	# one is the one a cautious resident repeats.
+	if rough_conf >= GREETING_CONFIDENCE_FLOOR and rough_conf >= decent_conf:
+		return "Word on the block says you came at somebody hard. I don't know yet if it's true."
+	if decent_conf >= GREETING_CONFIDENCE_FLOOR and decent_conf > rough_conf:
+		return "Somebody said you were good to them. I'm willing to find out for myself."
+	return ""
+
+## Records what a resident saw, then lets the nearest ones hear it secondhand.
+## The witness gets a direct observation; everyone else in range gets hearsay with
+## the witness named as provenance. Neutral choices are not evidence of anything.
+func _record_player_act(npc: TrenchesNPC, choice: String, event_id: String) -> void:
+	var claim := ""
+	if choice == "aggressive":
+		claim = CLAIM_PLAYER_ROUGH
+	elif choice == "kind":
+		claim = CLAIM_PLAYER_DECENT
+	if claim == "" or npc.npc_id == "payphone":
+		return
+	if beliefs == null:
+		return
+	var tick := belief_tick
+	var location_id := "west_26th"
+	var written = beliefs.observe(npc.npc_id, claim, event_id, tick, location_id,
+		"%s %s in front of %s" % [active_character, choice, npc.display_name])
+	if written == null:
+		return
+	for other in npcs:
+		if not is_instance_valid(other) or other == npc or other.npc_id == "payphone":
+			continue
+		if other.global_position.distance_to(npc.global_position) > GOSSIP_RADIUS_METERS:
+			continue
+		beliefs.hear_from(other.npc_id, beliefs, npc.npc_id, claim, event_id, tick, location_id,
+			"%s told the block" % npc.display_name, GOSSIP_LISTENER_TRUST)
 
 func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 	var payload := {"character":active_character,"npc":npc.npc_id,"choice":choice,"mission_step":mission_step}
@@ -232,6 +307,7 @@ func _resolve_dialogue(npc: TrenchesNPC, choice: String) -> void:
 		integrity.record("ROLLBACK", {"failed_sequence":entry["sequence"]})
 		_show_toast("Integrity check failed. Choice rolled back.")
 		return
+	_record_player_act(npc, choice, "dialogue:%d" % int(entry["sequence"]))
 	if choice == "kind": reputation[active_character] = clamp(reputation[active_character] + 2.0, 0.0, 100.0)
 	if choice == "aggressive": fear[active_character] = clamp(fear[active_character] + 2.0, 0.0, 100.0)
 	var previous_step := mission_step

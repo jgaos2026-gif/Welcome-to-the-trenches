@@ -24,6 +24,9 @@ func _run_all() -> void:
 	_test_mobile_joystick()
 	_test_bct_gate()
 	_test_belief_ledger()
+	var before_wiring_checks := checks
+	await _test_belief_wiring()
+	_check(checks - before_wiring_checks >= 8, "belief-wiring test executed all of its assertions")
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -328,3 +331,83 @@ func _test_belief_ledger() -> void:
 	for entry in order.snapshot("sofia", 0):
 		sorted_claims.append(entry["claim"])
 	_check(sorted_claims == ["alpha", "zeta"], "snapshot is sorted and complete")
+
+
+## The milestone test: a resident's visible behaviour has to change because of what
+## they believe, through the real dialogue loop, and the belief has to reach them
+## the way it is supposed to (witness vs. hearsay).
+func _test_belief_wiring() -> void:
+	var main_scene = load("res://scenes/main.tscn")
+	if main_scene == null:
+		_check(false, "belief wiring: main scene loads")
+		return
+	var game = main_scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+
+	var residents: Array = game.get("npcs")
+	var rosa = null
+	var nia = null
+	var johnson = null
+	var tony = null
+	for resident in residents:
+		match resident.npc_id:
+			"rosa": rosa = resident
+			"nia": nia = resident
+			"johnson": johnson = resident
+			"tony": tony = resident
+	if rosa == null or nia == null or johnson == null or tony == null:
+		_check(false, "belief wiring: the four residents exist")
+		game.queue_free()
+		return
+
+	game.set("belief_tick", 100)
+	# Rosa watches the player come on strong.
+	game.call("_resolve_dialogue", rosa, "aggressive")
+
+	var ledger = game.get("beliefs")
+	_check(ledger.has_witnessed("rosa", "player_acted_rough", 100),
+		"the resident who saw it holds a witnessed fact")
+	_check(game.call("belief_greeting", rosa, 100).contains("I saw what you did"),
+		"the witness greets the player with what they saw")
+	# And it is on screen, not just in a helper.
+	game.call("_talk_to", rosa)
+	_check(str(game.hud.dialogue_label.text).contains("I saw what you did"),
+		"the witnessed line is what the dialogue box actually shows")
+
+	var heard: Dictionary = ledger.belief_for("nia", "player_acted_rough", 100)
+	_check(not bool(heard["is_witnessed_fact"]) and int(heard["supporting_records"]) > 0,
+		"a resident in range holds the rumour as hearsay, not as a fact")
+	_check(str(heard["provenance_npc_id"]) == "rosa" and str(heard["provenance_event_id"]).begins_with("dialogue:"),
+		"the rumour keeps its teller and the committing event as provenance")
+	var heard_line: String = game.call("belief_greeting", nia, 100)
+	_check(heard_line.contains("Word on the block") and not heard_line.contains("I saw what you did"),
+		"hearsay changes the greeting but never produces the witness line")
+
+	# Kindness afterwards does not overwrite what Rosa saw with her own eyes.
+	game.call("_resolve_dialogue", rosa, "kind")
+	var after_kind: String = game.call("belief_greeting", rosa, 100)
+	_check(after_kind.contains("I saw what you did"),
+		"a witnessed act is not erased by a later kind word")
+
+	# But a resident who only heard it can be answered with what they then see.
+	game.call("_resolve_dialogue", nia, "kind")
+	var nia_after: String = game.call("belief_greeting", nia, 100)
+	_check(not nia_after.contains("Word on the block") and nia_after.contains("decent to me"),
+		"a witnessed kindness outranks a rumour the resident only heard")
+
+	# Neutral is not evidence: it must not add a record of any kind.
+	var tony_records_before: int = ledger.count()
+	game.call("_resolve_dialogue", tony, "neutral")
+	_check(ledger.count() == tony_records_before,
+		"a neutral exchange records no belief about the player")
+
+	# Hearsay fades; the greeting stops carrying it once it is under the floor.
+	_check(str(game.call("belief_greeting", johnson, 100)).contains("Word on the block"),
+		"the third resident also picks up the rumour")
+	_check(str(game.call("belief_greeting", johnson, 100 + 4000)) == "",
+		"a rumour under the speaking floor no longer changes the greeting")
+
+	game.queue_free()
+	await process_frame
