@@ -35,6 +35,10 @@ func _run_all() -> void:
 	var before_standing_checks := checks
 	await _test_public_standing()
 	_check(checks - before_standing_checks >= 9, "public-standing test executed all of its assertions")
+	_test_work_gate_decisions()
+	var before_work_checks := checks
+	await _test_work_gate_dialogue()
+	_check(checks - before_work_checks >= 6, "work-gate dialogue test executed all of its assertions")
 	var main_scene = load("res://scenes/main.tscn")
 	_check(main_scene != null, "main game scene resource loads")
 	if main_scene != null:
@@ -95,7 +99,8 @@ const COMPILED_SCRIPTS := [
 	"res://scripts/bct_gate.gd",
 	"res://scripts/easter_egg_manager.gd",
 	"res://scripts/game_menu.gd",
-	"res://scripts/belief_ledger.gd"
+	"res://scripts/belief_ledger.gd",
+	"res://scripts/work_gate.gd"
 ]
 
 func _test_scripts_load() -> void:
@@ -653,3 +658,164 @@ func _test_public_standing() -> void:
 
 	game.queue_free()
 	await process_frame
+
+## The decision half of the work gate, in isolation. A rumour changes the terms of
+## the deal; only what the man watched himself takes it away, and only decency that
+## came after the harm buys it back. Order is the whole point, so it is tested.
+func _test_work_gate_decisions() -> void:
+	var WorkGate = load("res://scripts/work_gate.gd")
+	var Ledger = load("res://scripts/belief_ledger.gd")
+	var rough := "player_acted_rough"
+	var decent := "player_acted_decent"
+
+	# A scene built without beliefs keeps the plain economy instead of refusing
+	# every offer, which would be the worse failure.
+	var none: Dictionary = WorkGate.decide(null, "tony", 100)
+	_check(str(none["code"]) == WorkGate.CODE_NO_LEDGER and is_equal_approx(float(none["rate"]), WorkGate.FULL_RATE),
+		"without a ledger the work is offered at the full rate")
+
+	var clean: Dictionary = WorkGate.decide(Ledger.new(), "tony", 100)
+	_check(str(clean["code"]) == WorkGate.CODE_CLEAR and is_equal_approx(float(clean["rate"]), WorkGate.FULL_RATE),
+		"a resident who believes nothing about the player offers the full rate")
+
+	var hearsay = Ledger.new()
+	hearsay.observe("rosa", rough, "evt-r", 100, "26th", "saw it")
+	hearsay.hear_from("tony", hearsay, "rosa", rough, "evt-r", 100, "26th", "rosa told me", 80.0)
+	var wary: Dictionary = WorkGate.decide(hearsay, "tony", 100)
+	_check(str(wary["code"]) == WorkGate.CODE_HEARSAY, "a rumour makes the offer wary, never refused")
+	_check(float(wary["rate"]) < float(WorkGate.FULL_RATE), "a wary shift pays less than a clear one")
+
+	var saw = Ledger.new()
+	saw.observe("tony", rough, "evt-1", 100, "26th", "saw it")
+	var refused: Dictionary = WorkGate.decide(saw, "tony", 100)
+	_check(str(refused["code"]) == WorkGate.CODE_WITNESSED_HARM, "a witnessed harm closes the work")
+	_check(is_equal_approx(float(refused["rate"]), 0.0), "a refusal pays nothing")
+
+	# The exit has to exist, or the only man who pays has walled the player out.
+	saw.observe("tony", decent, "evt-2", 200, "26th", "saw it")
+	_check(str(WorkGate.decide(saw, "tony", 200)["code"]) == WorkGate.CODE_REOPENED,
+		"decency seen after the harm reopens the work")
+
+	# Order matters, and a tie fails closed: at one tick there is no order to appeal to.
+	var kindness_first = Ledger.new()
+	kindness_first.observe("tony", decent, "evt-1", 100, "26th", "saw it")
+	kindness_first.observe("tony", rough, "evt-2", 200, "26th", "saw it")
+	_check(str(WorkGate.decide(kindness_first, "tony", 200)["code"]) == WorkGate.CODE_WITNESSED_HARM,
+		"kindness from before the harm does not undo it")
+	var tied = Ledger.new()
+	tied.observe("tony", rough, "evt-1", 100, "26th", "saw it")
+	tied.observe("tony", decent, "evt-2", 100, "26th", "saw it")
+	_check(str(WorkGate.decide(tied, "tony", 100)["code"]) == WorkGate.CODE_WITNESSED_HARM,
+		"a tie between the harm and the decency fails closed")
+
+	# Hearsay is not a witness, so it can never be read as decency that clears a sighting.
+	var rumoured_kindness = Ledger.new()
+	rumoured_kindness.observe("tony", rough, "evt-1", 100, "26th", "saw it")
+	rumoured_kindness.observe("nia", decent, "evt-2", 200, "26th", "saw it")
+	rumoured_kindness.hear_from("tony", rumoured_kindness, "nia", decent, "evt-2", 200, "26th", "nia told me", 90.0)
+	_check(str(WorkGate.decide(rumoured_kindness, "tony", 200)["code"]) == WorkGate.CODE_WITNESSED_HARM,
+		"hearsay about decency never clears a harm he watched himself")
+
+## The same decision, through the real dialogue box and the real button a player
+## taps. If the refusal stays only in a helper and the menu still offers the shift,
+## the belief never reached the player's hands.
+func _test_work_gate_dialogue() -> void:
+	var main_scene = load("res://scenes/main.tscn")
+	if main_scene == null:
+		_check(false, "work gate: main scene loads")
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
+	var game = main_scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	game.set_process(false)
+
+	var tony = null
+	for resident in game.get("npcs"):
+		if resident.npc_id == "tony":
+			tony = resident
+	if tony == null:
+		_check(false, "work gate: tony exists")
+		game.queue_free()
+		return
+
+	game.set("belief_tick", 100)
+	game.call("_talk_to", tony)
+	_check(_dialogue_has_shift(game.hud), "the shift is on the menu before anything happens")
+
+	# He watches the player come on strong.
+	game.call("_resolve_dialogue", tony, "aggressive")
+	game.call("_talk_to", tony)
+	_check(not _dialogue_has_shift(game.hud), "a witnessed harm takes the shift off the menu")
+	_check(str(game.hud.dialogue_label.text).contains("do right where I can see it"),
+		"the refusal names the act that reopens it")
+	_check(_dialogue_button_count(game.hud) >= 3,
+		"the social choices stay open after a refusal, so the way back is reachable")
+
+	# Doing right in front of him, one conversation later, puts the work back.
+	game.set("belief_tick", 400)
+	game.call("_resolve_dialogue", tony, "kind")
+	game.call("_talk_to", tony)
+	_check(_dialogue_has_shift(game.hud), "doing right where he can see it reopens the work")
+
+	# And tapping it pays, through the gate, onto the ledger and the save.
+	var cash_before := float(game.get("money")[game.get("active_character")])
+	var minutes_before := float(game.get("world_minutes"))
+	var events_before: int = game.integrity.ledger.size()
+	_check(_press_shift(game.hud), "the shift button is a real button a player can tap")
+	_check(float(game.get("money")[game.get("active_character")]) > cash_before, "taking the shift pays the player")
+	_check(not is_equal_approx(float(game.get("world_minutes")), minutes_before), "a shift costs time on the world clock")
+	var paid := false
+	for index in range(events_before, game.integrity.ledger.size()):
+		if str(game.integrity.ledger[index].get("type", "")) == "WORK_SHIFT_PAID":
+			paid = true
+	_check(paid, "the pay is a recorded event, not a quiet bump to a number")
+
+	# A stale tap cannot pay after a denial: the pay re-reads the offer. The money
+	# check alone is decoration here (a refused shift carries a rate of zero, so the
+	# balance cannot move either way), so the proof is in the record.
+	game.call("_resolve_dialogue", tony, "aggressive")
+	var cash_after_denial := float(game.get("money")[game.get("active_character")])
+	var events_before_denial: int = game.integrity.ledger.size()
+	game.call("_take_shift", tony)
+	_check(is_equal_approx(float(game.get("money")[game.get("active_character")]), cash_after_denial),
+		"a shift invoked after a refusal pays nothing")
+	var denial_recorded := false
+	var payment_recorded := false
+	for index in range(events_before_denial, game.integrity.ledger.size()):
+		var kind := str(game.integrity.ledger[index].get("type", ""))
+		if kind == "WORK_SHIFT_REFUSED":
+			denial_recorded = true
+		if kind == "WORK_SHIFT_PAID":
+			payment_recorded = true
+	_check(denial_recorded and not payment_recorded,
+		"a denied shift is written down as a refusal and never as a payment")
+
+	game.queue_free()
+	await process_frame
+	# This test wrote a real save file through _take_shift. Leave the sandbox as the
+	# next test expects to find it, or the runtime scene boots into this shift's clock.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://trenches_chicago_save.json"))
+
+func _dialogue_button_count(hud) -> int:
+	return _dialogue_buttons(hud).size()
+
+func _dialogue_buttons(hud) -> Array:
+	var buttons: Array = []
+	for child in hud.choice_box.get_children():
+		if child is Button and not child.is_queued_for_deletion():
+			buttons.append(child)
+	return buttons
+
+func _dialogue_has_shift(hud) -> bool:
+	for button in _dialogue_buttons(hud):
+		if str(button.text).to_lower().contains("shift"):
+			return true
+	return false
+
+func _press_shift(hud) -> bool:
+	for button in _dialogue_buttons(hud):
+		if str(button.text).to_lower().contains("shift"):
+			button.emit_signal("pressed")
+			return true
+	return false

@@ -33,6 +33,9 @@ A successful GitHub Actions export proves that the configured project exported a
 - Inventory overlay displaying the active character's carried items.
 - Joystick redraw now uses its owned Control reference; direction and menu regression tests added.
 - Local save envelope with a SHA-256 chained event ledger.
+- Belief ledger: what each resident saw, heard, and what it is worth over time; beliefs survive a save or the save is refused whole.
+- REP and FEAR on the HUD are derived from what the block believes, not incremented per choice.
+- Paid work at the garage, gated on what Tony believes: a rumour halves the pay, a harm he watched stops it, and the refusal names the act that reopens it. See `docs/WORK_AND_BELIEF.md`.
 - Mobile GL Compatibility renderer.
 
 The save hash chain is tamper-evident within the local prototype only. It is not a signed, externally anchored, independently certified SB688 deployment.

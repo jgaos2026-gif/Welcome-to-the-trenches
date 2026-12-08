@@ -31,6 +31,11 @@ const STANDING_WITNESS_WEIGHT := 1.0
 const STANDING_HEARSAY_WEIGHT := 0.6
 const CLAIM_PLAYER_ROUGH := "player_acted_rough"
 const CLAIM_PLAYER_DECENT := "player_acted_decent"
+# A shift costs four in-game hours (two real minutes at this clock rate) and 18
+# energy. CALIBRATION DEBT: the hours bound the money faucet, the energy does not
+# bound anything yet because nothing in the game reads energy as a rule.
+const SHIFT_MINUTES := 240.0
+const SHIFT_ENERGY := 18.0
 
 var world: TrenchesWorld
 var player: TrenchesPlayer
@@ -114,10 +119,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	play_time += delta
-	world_minutes += delta * 0.5
-	if world_minutes >= 1440.0:
-		world_minutes = fposmod(world_minutes, 1440.0)
-		day_count += 1
+	_advance_world_minutes(delta * 0.5)
 	var minute_key := int(world_minutes)
 	if minute_key != last_lighting_minute:
 		world.set_time_of_day(world_minutes / 60.0)
@@ -159,6 +161,14 @@ func _on_move(value: Vector2) -> void:
 	else:
 		player.set_controls(value)
 
+## The one place the world clock moves, so a skipped shift cannot drift away
+## from the day counter that the HUD and the lighting read.
+func _advance_world_minutes(minutes: float) -> void:
+	world_minutes += minutes
+	if world_minutes >= 1440.0:
+		world_minutes = fposmod(world_minutes, 1440.0)
+		day_count += 1
+
 func _find_nearby() -> void:
 	nearby = null
 	var origin := vehicle.global_position if driving else player.global_position
@@ -199,14 +209,22 @@ func _talk_to(npc: TrenchesNPC) -> void:
 	var id: String = npc.npc_id
 	var speaker: String = npc.display_name
 	var line := "The block has a long memory. What brings you around?"
+	var work: Dictionary = {}
 	if id == "payphone": line = "A payphone on the corner. A folded number is tucked under the receiver. Make the call and start your first day."
 	elif id == "rosa": line = "I'm Rosa. Everybody comes through here eventually. You new around 26th Street?"
 	elif id == "johnson": line = "I have watched this neighborhood change for decades. People still make the place."
-	elif id == "tony": line = "Cars don't fix themselves. You need work, you come see me."
+	elif id == "tony":
+		line = "Cars don't fix themselves. You need work, you come see me."
+		work = _work_offer(npc)
 	elif id == "nia": line = "I'm putting together a neighborhood mural. Everybody's got a story."
 	var belief_line := belief_greeting(npc, belief_tick)
 	if belief_line != "":
 		line = belief_line
+	# The work line is added, not substituted: what he saw and what he will pay
+	# are two sentences, and the second one carries the way back in.
+	var work_line := _work_line(work)
+	if work_line != "":
+		line += " " + work_line
 	var choices: Array[Dictionary]
 	if id == "payphone":
 		choices = [{"id":"neutral","label":"Call the number"}]
@@ -216,7 +234,16 @@ func _talk_to(npc: TrenchesNPC) -> void:
 			{"id":"neutral","label":"Keep it casual"},
 			{"id":"aggressive","label":"Come on strong"}
 		]
-	hud.show_dialogue(speaker, line, choices, func(choice: String): _resolve_dialogue(npc, choice))
+	# The three social choices are never removed, refusal or not: closing the
+	# transaction must not close the conversation, or the way back is unreachable.
+	if id == "tony" and str(work.get("code", "")) != TrenchesWorkGate.CODE_WITNESSED_HARM:
+		choices.append({"id":"shift","label":"Take the shift ($%d)" % int(work.get("rate", 0.0))})
+	var on_choice := func(choice: String) -> void:
+		if choice == "shift":
+			_take_shift(npc)
+			return
+		_resolve_dialogue(npc, choice)
+	hud.show_dialogue(speaker, line, choices, on_choice)
 
 ## What a resident does differently because of what they believe. Reads only the
 ## ledger; nothing here writes. A rumour can colour a greeting, but it can never
@@ -241,6 +268,62 @@ func belief_greeting(npc: TrenchesNPC, tick: int) -> String:
 	if decent_conf >= GREETING_CONFIDENCE_FLOOR and decent_conf > rough_conf:
 		return "Somebody said you were good to them. I'm willing to find out for myself."
 	return ""
+
+## Tony's offer, read from the ledger at the moment of asking. Derived, never stored.
+func _work_offer(npc: TrenchesNPC) -> Dictionary:
+	return TrenchesWorkGate.decide(beliefs, npc.npc_id, belief_tick)
+
+## What the offer says out loud. A refusal has to name the act that reopens it,
+## and that act is one of the choices sitting under this line.
+func _work_line(work: Dictionary) -> String:
+	match str(work.get("code", "")):
+		TrenchesWorkGate.CODE_WITNESSED_HARM:
+			return "There's no work for you. Not after what I watched you do. You want back on my floor, do right where I can see it, and I'm standing right here."
+		TrenchesWorkGate.CODE_HEARSAY:
+			return "Word says you came at somebody hard. I don't know if it's true, so it's half pay and I keep an eye on you."
+		TrenchesWorkGate.CODE_REOPENED:
+			return "You came at me rough and then you came back and did right by me. I count both. There's work."
+	return ""
+
+## A shift is paid through the same gate as every other money movement in this
+## game, and it re-reads the offer rather than trusting the button that was drawn
+## a frame ago. Working is not evidence of anything about the player, so it writes
+## no belief: only the pay and the clock move.
+func _take_shift(npc: TrenchesNPC) -> void:
+	var work: Dictionary = _work_offer(npc)
+	var pay := float(work.get("rate", 0.0))
+	if str(work.get("code", "")) == TrenchesWorkGate.CODE_WITNESSED_HARM or pay <= 0.0:
+		integrity.record("WORK_SHIFT_REFUSED", {"npc":npc.npc_id,"offer":str(work.get("code", ""))})
+		_show_toast("The offer is off the table.")
+		return
+	var energy_after := maxf(0.0, energy[active_character] - SHIFT_ENERGY)
+	var pay_before := {"cash":money[active_character],"energy":energy[active_character],"npc":npc.npc_id}
+	var pay_after := {"cash":money[active_character] + pay,"energy":energy_after,"npc":npc.npc_id}
+	var pre_hash := bct_gate.hash_state(pay_before)
+	var post_hash := bct_gate.hash_state(pay_after)
+	var gate_record: Dictionary = bct_gate.assess_transition(
+		"WORK_SHIFT_PAY",
+		"EXECUTION",
+		"MEMORY",
+		TrenchesBCTGate.RiskTier.T2,
+		["NPC:" + npc.npc_id, "OFFER:" + str(work.get("code", "")), "CASH_BEFORE:" + pre_hash, "CASH_AFTER:" + post_hash],
+		["PLAYER_SESSION"],
+		pre_hash,
+		post_hash,
+		active_character
+	)
+	if not bct_gate.verify_local_record(gate_record):
+		integrity.record("EVENT_QUARANTINED", gate_record)
+		_show_toast("Shift pay quarantined. No money was issued.")
+		return
+	integrity.record("BCT_STAGE_TRANSITION", gate_record)
+	money[active_character] += pay
+	energy[active_character] = energy_after
+	_advance_world_minutes(SHIFT_MINUTES)
+	integrity.record("WORK_SHIFT_PAID", {"npc":npc.npc_id,"character":active_character,"pay":pay,"offer":str(work.get("code", ""))})
+	_show_toast("Shift worked for %s. +$%d" % [npc.display_name, int(pay)])
+	_save_game()
+	_update_hud()
 
 ## Records what a resident saw, then lets the nearest ones hear it secondhand.
 ## The witness gets a direct observation; everyone else in range gets hearsay with

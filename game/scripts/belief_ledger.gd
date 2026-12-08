@@ -219,6 +219,22 @@ func has_witnessed(npc_id: String, claim: String, tick: int) -> bool:
 			return true
 	return false
 
+## Tick of the newest live direct observation behind a claim, or -1 when the
+## resident holds none. "Do I have evidence" and "when did I get it" are different
+## questions: a caller deciding whether decency came after a harm needs the order,
+## not just the presence. Hearsay is never reported here; it has no witness.
+func witness_tick(npc_id: String, claim: String, tick: int) -> int:
+	var newest := -1
+	for record in _records:
+		if record["npc_id"] != npc_id or record["claim"] != claim:
+			continue
+		if int(record["source"]) != BeliefSource.DIRECT_OBSERVATION:
+			continue
+		if decayed(record, tick) < FORGET_CONFIDENCE_FLOOR:
+			continue
+		newest = maxi(newest, int(record["tick"]))
+	return newest
+
 ## Aggregated, decayed view of one claim. An unknown claim comes back with
 ## source UNKNOWN and no provenance, never with a placeholder source.
 ##
