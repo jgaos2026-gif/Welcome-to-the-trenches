@@ -1,0 +1,1 @@
+{"caps":{"max_single_pay":25000.0,"max_single_spend":25000.0},"description":"Buying, selling and risking: shops, stocks, gambling, fencing loot, buying businesses and cars.","id":"commerce","name":"Commerce","owner_gates":[],"permits":["SHOP_BUY","STOCK_BUY","STOCK_SELL","GAMBLE","LOOT_FENCED","BUSINESS_BUY","CAR_BOUGHT"],"prohibits":["LEDGER_REWRITE","SAVE_EDIT"],"version":1}
