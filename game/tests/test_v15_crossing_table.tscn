@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://trenchesv15cross01"]
+
+[ext_resource type="Script" path="res://tests/test_v15_crossing_table.gd" id="1"]
+
+[node name="TestV15CrossingTable" type="Node"]
+script = ExtResource("1")

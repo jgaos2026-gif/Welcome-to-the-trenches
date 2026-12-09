@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://v14cinematest01"]
+
+[ext_resource type="Script" path="res://tests/test_v14_cinema.gd" id="1"]
+
+[node name="TestV14Cinema" type="Node"]
+script = ExtResource("1")

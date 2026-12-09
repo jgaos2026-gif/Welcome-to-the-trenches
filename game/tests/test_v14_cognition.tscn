@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://v14cognitiontest01"]
+
+[ext_resource type="Script" path="res://tests/test_v14_cognition.gd" id="1"]
+
+[node name="TestV14Cognition" type="Node"]
+script = ExtResource("1")
