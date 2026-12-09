@@ -1,0 +1,1 @@
+{"caps":{"max_single_pay":25000.0,"max_single_spend":25000.0},"description":"Street action: robberies, turf wars, gangs, crimes. Still ledgered, still gated — the spine does not look away.","id":"street","name":"Street","owner_gates":[],"permits":["ROB_SHOP","TURF_WAR","GANG_JOIN","CRIME"],"prohibits":["LEDGER_REWRITE","SAVE_EDIT"],"version":1}
