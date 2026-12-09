@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a173f"/>
+      <stop offset="0.55" stop-color="#7a3b4d"/>
+      <stop offset="1" stop-color="#d97336"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#dusk)"/>
+  <rect y="380" width="512" height="132" fill="#23262e"/>
+  <rect x="60" y="300" width="60" height="80" fill="#8a5a3b"/>
+  <rect x="392" y="300" width="60" height="80" fill="#8a5a3b"/>
+  <rect x="60" y="180" width="34" height="200" fill="#e8c476"/>
+  <rect x="418" y="180" width="34" height="200" fill="#e8c476"/>
+  <rect x="60" y="180" width="392" height="34" fill="#e8c476"/>
+  <text x="256" y="140" font-family="sans-serif" font-size="42" font-weight="bold" fill="#ffffff" text-anchor="middle">TRENCHES</text>
+  <text x="256" y="440" font-family="sans-serif" font-size="30" fill="#e8c476" text-anchor="middle">26th Street</text>
+</svg>
