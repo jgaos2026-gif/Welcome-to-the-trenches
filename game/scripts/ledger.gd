@@ -31,8 +31,31 @@ extends RefCounted
 const GENESIS := "GENESIS"
 
 static func canonical_json(value: Variant) -> String:
-	# JSON.stringify with sort_keys=true gives canonical output in Godot 4.
-	return JSON.stringify(value, "", true)
+	# JSON round-trips may represent an integral JSON number as either an
+	# int or a float. Normalize integral floats before hashing so a payload
+	# hashes identically before and after save -> JSON parse -> verification.
+	return JSON.stringify(_canonical_value(value), "", true)
+
+static func _canonical_value(value: Variant) -> Variant:
+	if value is Dictionary:
+		var normalized_dict: Dictionary = {}
+		var keys: Array = value.keys()
+		keys.sort()
+		for key in keys:
+			normalized_dict[key] = _canonical_value(value[key])
+		return normalized_dict
+	if value is Array:
+		var normalized_array: Array = []
+		for item in value:
+			normalized_array.append(_canonical_value(item))
+		return normalized_array
+	if typeof(value) == TYPE_FLOAT:
+		var number := float(value)
+		# Stay within the exact integer range shared by JSON/IEEE-754
+		# implementations; preserve fractional values unchanged.
+		if is_finite(number) and number == floor(number) and absf(number) <= 9007199254740991.0:
+			return int(number)
+	return value
 
 static func hash_text(text: String) -> String:
 	return text.sha256_text()
