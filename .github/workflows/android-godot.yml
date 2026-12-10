@@ -91,7 +91,7 @@ jobs:
           unzip -tq "$APK"
           /usr/lib/android-sdk/build-tools/34.0.0/apksigner verify --verbose --print-certs "$APK"
           /usr/lib/android-sdk/build-tools/34.0.0/zipalign -c -v 4 "$APK"
-          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging "$APK" | grep -F "package: name='com.jgaenterprises.welcometotrenches'"
+          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging "$APK" | grep -F "package: name='com.jga.trenches'"
           sha256sum "$APK" > artifacts/SHA256SUMS.txt
           cp "$APK" artifacts/
 
