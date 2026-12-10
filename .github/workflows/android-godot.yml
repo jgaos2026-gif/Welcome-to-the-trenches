@@ -65,9 +65,13 @@ jobs:
       - name: Import and parse project
         run: godot --headless --editor --path game --quit
 
-      - name: Run deterministic project checks
-        timeout-minutes: 3
-        run: timeout --signal=TERM --kill-after=10s 170s godot --headless --path game --script res://tests/run_tests.gd
+      - name: Run core gameplay and TITAN governance tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path game res://tests/test_scene.tscn
+          godot --headless --path game res://tests/test_titan_governance.tscn
 
       - name: Export Android APK
         env:
