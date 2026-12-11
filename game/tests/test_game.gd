@@ -159,6 +159,16 @@ func _test_save_load() -> void:
 	var s := Game.save_game()
 	_check("save writes", bool(s["ok"]), String(s.get("msg", "")))
 	Game.active_char()["cash"] = 1.0
+	var saved_raw := FileAccess.get_file_as_string(Game.SAVE_PATH)
+	var saved_data: Variant = JSON.parse_string(saved_raw)
+	_check("save file parses after write", saved_data is Dictionary)
+	if saved_data is Dictionary:
+		var saved_hash := String(saved_data.get("save_hash", ""))
+		var hash_copy: Dictionary = saved_data.duplicate(true)
+		hash_copy.erase("save_hash")
+		var calculated_hash := TrenchesLedger.hash_text(TrenchesLedger.canonical_json(hash_copy))
+		_check("save hash verifies independently", saved_hash == calculated_hash, "stored=%s calculated=%s" % [saved_hash, calculated_hash])
+		_check("saved ledger chain verifies independently", TrenchesLedger.verify_chain(saved_data.get("ledger", [])))
 	var l := Game.load_game()
 	_check("load verifies and restores", bool(l["ok"]) and float(Game.active_char()["cash"]) == 540.0, String(l.get("msg", "")))
 	# Tamper: rewrite the file with a corrupted ledger entry.

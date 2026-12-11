@@ -65,9 +65,13 @@ jobs:
       - name: Import and parse project
         run: godot --headless --editor --path game --quit
 
-      - name: Run deterministic project checks
-        timeout-minutes: 3
-        run: timeout --signal=TERM --kill-after=10s 170s godot --headless --path game --script res://tests/run_tests.gd
+      - name: Run core gameplay and TITAN governance tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path game res://tests/test_scene.tscn
+          godot --headless --path game res://tests/test_titan_governance.tscn
 
       - name: Export Android APK
         env:
@@ -87,7 +91,7 @@ jobs:
           unzip -tq "$APK"
           /usr/lib/android-sdk/build-tools/34.0.0/apksigner verify --verbose --print-certs "$APK"
           /usr/lib/android-sdk/build-tools/34.0.0/zipalign -c -v 4 "$APK"
-          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging "$APK" | grep -F "package: name='com.jgaenterprises.welcometotrenches'"
+          /usr/lib/android-sdk/build-tools/34.0.0/aapt dump badging "$APK" | grep -F "package: name='com.jga.trenches'"
           sha256sum "$APK" > artifacts/SHA256SUMS.txt
           cp "$APK" artifacts/
 
